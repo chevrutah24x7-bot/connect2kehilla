@@ -73,7 +73,31 @@ export function fastParse(input: string): FastParsed | null {
   // Try to match category / area in the remaining text
   const lower = rest.toLowerCase()
 
-  // 1) Direct keyword match to category
+  // 1a) Multi-word inputs: BEFORE doing a full-string keyword match (which
+  //     would swallow the area), try to split into "<category> <area>" and
+  //     return both. Otherwise "restaurant manhattan" returns area=null.
+  const earlyParts = rest.split(/\s+/)
+  if (earlyParts.length >= 2) {
+    for (let i = earlyParts.length - 1; i >= 1; i--) {
+      const catCandidate = earlyParts.slice(0, i).join(' ').toLowerCase()
+      const areaCandidate = earlyParts.slice(i).join(' ')
+      const cat = matchKeywordToCategory(catCandidate) || normalizeCategory(catCandidate).category
+      const area = normalizeArea(areaCandidate)
+      if (cat && area) {
+        return {
+          intent: 'search',
+          category: cat,
+          zipCode,
+          area,
+          businessName: null,
+          confidence: 0.92,
+          source: 'fast',
+        }
+      }
+    }
+  }
+
+  // 1b) Direct keyword match to category (full input)
   const kwCat = matchKeywordToCategory(lower)
   if (kwCat) {
     return {
