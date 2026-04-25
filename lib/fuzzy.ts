@@ -281,7 +281,13 @@ const KEYWORD_TO_CATEGORY: Record<string, string> = {
   'food': 'restaurant', 'eat': 'restaurant', 'lunch': 'restaurant', 'dinner': 'restaurant',
 
   // ── Grocery / Supermarket ──
+  // Multi-word entries first so "kosher market" doesn't fall through to the
+  // generic "kosher" → restaurant rule below.
+  'kosher supermarket': 'grocery', 'kosher market': 'grocery', 'kosher store': 'grocery',
+  'kosher grocery': 'grocery', 'kosher groceries': 'grocery', 'kosher grocer': 'grocery',
+  'jewish supermarket': 'grocery', 'jewish grocery': 'grocery',
   'supermarket': 'grocery', 'super market': 'grocery', 'grocery': 'grocery', 'groceries': 'grocery',
+  'grocer': 'grocery', 'grocery store': 'grocery',
   'produce': 'grocery', 'vegetables': 'grocery', 'fruits': 'grocery',
 
   // ── Butcher / Fish ──
