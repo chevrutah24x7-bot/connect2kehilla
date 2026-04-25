@@ -7,7 +7,7 @@ import { detectHelpCommand } from '@/lib/help-commands'
 import { parseQuery } from '@/lib/openai'
 import { isShabbatWithBuffer } from '@/lib/shabbat'
 import { getOrCreateUser, isUserBlocked, blockUser, unblockUser, getUserDefaultZip, setUserDefaultZip } from '@/lib/users'
-import { searchBusinesses, searchBusinessesExpanded, searchBusinessesFuzzy, recordLeads, getRestaurantCountsByNeighborhood, isRestaurantQuery } from '@/lib/businesses'
+import { searchBusinesses, searchBusinessesExpanded, searchBusinessesFuzzy, recordLeads, getRestaurantCountsByNeighborhood, isRestaurantQuery, neighborhoodForZip, neighborhoodForArea } from '@/lib/businesses'
 import { normalizeCategory, normalizeArea, normalizeCity, detectLanguage, matchKeywordToCategory } from '@/lib/fuzzy'
 import { getAllStores, getStoreByIndex, getStoresByArea, getStoresByZip, getAreaByZip, getStoreById, fetchStoreSpecials, formatSpecialsForSMS, formatStoreListForSMS, formatStoreInfoForSMS, Store } from '@/lib/specials'
 import { parseWorkCommand, parseJobCommand, parseHireCommand, registerWorker, saveWorkerDescription, postJob, saveJobDescription, renewWorker, stopWorker, searchWorkers, JOBS_HELP, parseFreeformJobPost, postFreeformJob } from '@/lib/workers'
@@ -795,9 +795,29 @@ async function handleSearchInner(
     limit: 3,
   }))
 
-  // Step 2: If not found — retry WITHOUT location (ZIP/area often missing in DB)
-  if (businesses.length === 0) {
-    console.log('🔍 Step 2: retry without location filter')
+  // Step 1.5: If ZIP gave nothing, expand to its kosher neighborhood (so e.g.
+  // "grocery 10024" tries Manhattan as a whole, not random businesses elsewhere).
+  if (businesses.length === 0 && zipCode) {
+    const neighborhood = neighborhoodForZip(zipCode)
+    if (neighborhood) {
+      console.log(`🔍 Step 1.5: expand ZIP ${zipCode} → neighborhood ${neighborhood}`)
+      businesses = await timed('search step1.5 (neighborhood)', () => searchBusinesses({
+        category,
+        area: neighborhood,
+        businessName: parsed.businessName,
+        limit: 3,
+      }))
+    }
+  }
+
+  // Step 2: If still nothing AND the user did NOT give a location, retry without
+  // location filter (ZIP/area often missing in DB). When the user explicitly
+  // gave a ZIP/area, we DON'T silently switch to a different region — that
+  // returns wrong neighborhoods (e.g. "grocery 10024" would fall back to
+  // Crown Heights). Better to return empty and let the response say so.
+  const userProvidedLocation = !!(parsed.zipCode || parsed.area)
+  if (businesses.length === 0 && !userProvidedLocation) {
+    console.log('🔍 Step 2: retry without location filter (user gave none)')
     businesses = await timed('search step2 (no location)', () => searchBusinesses({
       category,
       businessName: parsed.businessName,
@@ -805,18 +825,26 @@ async function handleSearchInner(
     }))
   }
 
-  // Step 3: Fuzzy search
+  // Step 3: Fuzzy search — keep location filter when user provided one, so
+  // we don't drift into a different neighborhood.
   if (businesses.length === 0 && (category || parsed.businessName)) {
     console.log('🔍 Step 3: fuzzy search')
-    businesses = await timed('search step3 (fuzzy)', () => searchBusinessesFuzzy({
+    const fuzzyParams: Parameters<typeof searchBusinessesFuzzy>[0] = {
       category,
       businessName: parsed.businessName,
       limit: 3,
-    }))
+    }
+    if (userProvidedLocation) {
+      if (zipCode) fuzzyParams.zipCode = zipCode
+      if (area) fuzzyParams.area = area
+    }
+    businesses = await timed('search step3 (fuzzy)', () => searchBusinessesFuzzy(fuzzyParams))
   }
 
-  // Step 4: Treat category as business name
-  if (businesses.length === 0 && parsed.category && !parsed.businessName) {
+  // Step 4 + Step 5: drop-location fallbacks. Only run them when the user
+  // did NOT give an explicit ZIP/area — otherwise we'd return businesses
+  // from a totally unrelated region.
+  if (businesses.length === 0 && parsed.category && !parsed.businessName && !userProvidedLocation) {
     console.log('🔍 Step 4: try category as business name')
     businesses = await timed('search step4 (cat as name)', () => searchBusinesses({
       businessName: parsed.category,
@@ -824,8 +852,7 @@ async function handleSearchInner(
     }))
   }
 
-  // Step 5: Try raw message as business name
-  if (businesses.length === 0) {
+  if (businesses.length === 0 && !userProvidedLocation) {
     console.log('🔍 Step 5: try raw message as business name')
     businesses = await timed('search step5 (raw as name)', () => searchBusinesses({
       businessName: rawMessage.replace(/\d{5}/g, '').trim(),
