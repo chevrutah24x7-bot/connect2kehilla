@@ -116,11 +116,30 @@ const AREA_ALIASES: Record<string, string> = {
   'teneck': 'Teaneck', 'teanek': 'Teaneck',
   'passaik': 'Passaic', 'pasaic': 'Passaic',
 
+  // Manhattan and synonyms — Manhattan is canonical; "New York" is too
+  // ambiguous so users say "manhattan" / "nyc" / a sub-neighborhood.
+  'manhatan': 'Manhattan', 'menhattan': 'Manhattan',
+  'nyc': 'Manhattan', 'new york city': 'Manhattan',
+  'midtown': 'Manhattan', 'downtown': 'Manhattan',
+  'uws': 'Manhattan', 'ues': 'Manhattan',
+  'upper west side': 'Manhattan', 'upper east side': 'Manhattan',
+  'washington heights': 'Manhattan', 'lower manhattan': 'Manhattan',
+  'financial district': 'Manhattan', 'fidi': 'Manhattan',
+
+  // Far Rockaway / Five Towns sub-neighborhoods
+  'far rockaway': 'Far Rockaway', 'farrockaway': 'Far Rockaway', 'far rock': 'Far Rockaway',
+  'cedarhurst': 'Five Towns', 'lawrence': 'Five Towns', 'woodmere': 'Five Towns', 'hewlett': 'Five Towns', 'inwood': 'Five Towns',
+
+  // Queens neighborhoods → Queens (so SMS users can search by familiar name)
+  'flushing': 'Queens', 'rego park': 'Queens', 'forest hills': 'Queens', 'fresh meadows': 'Queens',
+  'kew gardens': 'Queens', 'kew gardens hills': 'Queens', 'briarwood': 'Queens', 'jamaica': 'Queens', 'jamaica estates': 'Queens',
+
   // Hebrew/Yiddish → area
   'וויליאמסבורג': 'Williamsburg',
   'בארא פארק': 'Borough Park', 'בורו פארק': 'Borough Park',
   'קראון הייטס': 'Crown Heights', 'קראון הייס': 'Crown Heights',
   'פלעטבוש': 'Flatbush',
+  'מאנהעטן': 'Manhattan',
 }
 
 // City aliases — maps typos, abbreviations, Hebrew/Yiddish to canonical city name
@@ -431,7 +450,7 @@ export function normalizeArea(input: string): string | null {
   if (AREA_ALIASES[trimmed]) return AREA_ALIASES[trimmed];
 
   // Known areas exact match (case-insensitive)
-  const knownAreas = ['Williamsburg', 'Borough Park', 'Crown Heights', 'Flatbush', 'Monsey', 'Lakewood', 'Five Towns', 'Teaneck', 'Passaic'];
+  const knownAreas = ['Williamsburg', 'Borough Park', 'Crown Heights', 'Flatbush', 'Monsey', 'Lakewood', 'Five Towns', 'Teaneck', 'Passaic', 'Manhattan', 'Queens', 'Far Rockaway'];
   for (const area of knownAreas) {
     if (area.toLowerCase() === lower) return area;
   }

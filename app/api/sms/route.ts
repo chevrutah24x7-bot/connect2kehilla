@@ -860,16 +860,19 @@ async function handleSearchInner(
     ))
   }
 
-  // Build restaurant-area footer if this looks like a restaurant query and we have a ZIP
+  // Build restaurant-area footer if this looks like a restaurant query
   let footer: string | undefined
-  if (zipCode && isRestaurantQuery(parsed.category, parsed.businessName, rawMessage)) {
-    const breakdown = await getRestaurantCountsByNeighborhood(zipCode)
-    if (breakdown) {
-      const otherZips = breakdown.counts.filter(c => c.zip !== zipCode && c.count > 0)
-      if (otherZips.length > 0) {
-        footer = `🍽 More restaurants in ${breakdown.neighborhood}:\n`
-          + otherZips.map(c => `   ${c.zip} — ${c.count} place${c.count === 1 ? '' : 's'}`).join('\n')
-          + `\nReply with the ZIP to see them.`
+  if (isRestaurantQuery(parsed.category, parsed.businessName, rawMessage)) {
+    const lookupKey = zipCode ?? area
+    if (lookupKey) {
+      const breakdown = await getRestaurantCountsByNeighborhood(lookupKey)
+      if (breakdown) {
+        const otherZips = breakdown.counts.filter(c => c.zip !== zipCode && c.count > 0)
+        if (otherZips.length > 0) {
+          footer = `🍽 More restaurants in ${breakdown.neighborhood}:\n`
+            + otherZips.slice(0, 5).map(c => `   ${c.zip} — ${c.count} place${c.count === 1 ? '' : 's'}`).join('\n')
+            + `\nReply with the ZIP to see them.`
+        }
       }
     }
   }
