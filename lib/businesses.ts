@@ -200,9 +200,18 @@ export async function searchBusinesses(params: SearchParams): Promise<SearchResu
   if (zipCode) {
     where.zipCode = zipCode
   } else if (area) {
-    where.area = {
-      contains: area,
-      mode: 'insensitive'
+    // Some imports use different area-string conventions for the same kosher
+    // neighborhood — Manhattan businesses came in as area="New York", and
+    // Borough Park rows are sometimes spelled "Boro Park". Expand the
+    // user's requested area into all known synonyms + matching ZIP prefixes.
+    const variants = areaSearchVariants(area)
+    if (variants.areaContains.length === 1 && variants.zipPrefixes.length === 0) {
+      where.area = { contains: variants.areaContains[0], mode: 'insensitive' }
+    } else {
+      where.OR = [
+        ...variants.areaContains.map(v => ({ area: { contains: v, mode: 'insensitive' as const } })),
+        ...variants.zipPrefixes.map(p => ({ zipCode: { startsWith: p } })),
+      ]
     }
   }
 
@@ -449,10 +458,48 @@ export const NEIGHBORHOOD_ZIPS: Record<string, string[]> = {
   'Borough Park':   ['11204', '11218', '11219'],
   'Flatbush':       ['11210', '11218', '11229', '11230'],
   'Five Towns':     ['11096', '11516', '11559', '11598', '11691'],
+  'Far Rockaway':   ['11691', '11096'],
   'Lakewood':       ['08701'],
   'Monsey':         ['10952', '10970', '10977'],
   'Kiryas Joel':    ['10950'],
   'Inwood':         ['11096'],
+  'Manhattan':      ['10001', '10002', '10003', '10004', '10005', '10006', '10007', '10009', '10010', '10011', '10012', '10013', '10014', '10016', '10017', '10018', '10019', '10020', '10021', '10022', '10023', '10024', '10025', '10026', '10027', '10028', '10029', '10030', '10031', '10032', '10033', '10034', '10035', '10036', '10037', '10038', '10039', '10040', '10044', '10065', '10075', '10128', '10280'],
+  'Queens':         ['11354', '11355', '11357', '11358', '11365', '11366', '11367', '11368', '11369', '11370', '11372', '11373', '11374', '11375', '11377', '11378', '11379', '11385', '11411', '11412', '11414', '11415', '11416', '11417', '11418', '11419', '11420', '11421', '11422', '11423', '11427', '11428', '11429', '11432', '11433', '11434', '11435', '11436'],
+}
+
+// Map a user-provided area string to all DB-stored variants we should match
+// against (some imports used "New York" for Manhattan; "Boro Park" vs
+// "Borough Park"; "5 Towns" etc.) plus optional zip-prefix fallbacks.
+export function areaSearchVariants(input: string): { areaContains: string[]; zipPrefixes: string[] } {
+  const norm = input.toLowerCase().trim()
+  switch (norm) {
+    case 'manhattan':
+      // After scripts/relabel-areas.ts, Manhattan businesses carry area='Manhattan'.
+      // Some legacy "New York" rows are upstate / suburbs and would mismatch — so
+      // we trust the relabel and only fall back to ZIP-prefix.
+      return { areaContains: ['Manhattan'], zipPrefixes: ['100', '101', '102'] }
+    case 'borough park':
+    case 'boro park':
+      return { areaContains: ['Borough Park', 'Boro Park'], zipPrefixes: [] }
+    case 'crown heights':
+      return { areaContains: ['Crown Heights'], zipPrefixes: [] }
+    case 'williamsburg':
+      return { areaContains: ['Williamsburg'], zipPrefixes: [] }
+    case 'flatbush':
+      return { areaContains: ['Flatbush', 'Midwood'], zipPrefixes: [] }
+    case 'monsey':
+      return { areaContains: ['Monsey', 'Spring Valley', 'Pomona'], zipPrefixes: [] }
+    case 'five towns':
+      return { areaContains: ['Five Towns', 'Cedarhurst', 'Lawrence', 'Woodmere', 'Hewlett', 'Inwood'], zipPrefixes: [] }
+    case 'lakewood':
+      return { areaContains: ['Lakewood'], zipPrefixes: ['08701'] }
+    case 'queens':
+      return { areaContains: ['Queens', 'Flushing', 'Forest Hills', 'Rego Park', 'Fresh Meadows', 'Kew Gardens', 'Briarwood', 'Jamaica'], zipPrefixes: [] }
+    case 'far rockaway':
+      return { areaContains: ['Far Rockaway'], zipPrefixes: ['11691'] }
+    default:
+      return { areaContains: [input], zipPrefixes: [] }
+  }
 }
 
 const ZIP_TO_NEIGHBORHOOD: Record<string, string> = (() => {
@@ -466,7 +513,23 @@ const ZIP_TO_NEIGHBORHOOD: Record<string, string> = (() => {
 })()
 
 export function neighborhoodForZip(zip: string): string | null {
-  return ZIP_TO_NEIGHBORHOOD[zip] ?? null
+  if (ZIP_TO_NEIGHBORHOOD[zip]) return ZIP_TO_NEIGHBORHOOD[zip]
+  // ZIP-prefix fallback: any 100xx/101xx/102xx is Manhattan, etc.
+  if (/^10[012]\d{2}$/.test(zip)) return 'Manhattan'
+  return null
+}
+
+// Find the canonical neighborhood for a free-text area string, returns null if
+// the area isn't a known kosher hub.
+export function neighborhoodForArea(area: string): string | null {
+  const variants = areaSearchVariants(area)
+  for (const candidate of variants.areaContains) {
+    if (NEIGHBORHOOD_ZIPS[candidate]) return candidate
+  }
+  // Title-case match against keys ("manhattan" → "Manhattan")
+  const titled = area.replace(/\w\S*/g, w => w[0].toUpperCase() + w.slice(1).toLowerCase())
+  if (NEIGHBORHOOD_ZIPS[titled]) return titled
+  return null
 }
 
 // Categories that count as "food / restaurant / cafe" for the purpose of
@@ -489,8 +552,8 @@ export interface ZipCount {
  * the same neighborhood. Returns an array sorted by count desc, with the
  * caller's own ZIP included so they can see their starting point.
  */
-export async function getRestaurantCountsByNeighborhood(zip: string): Promise<{ neighborhood: string; counts: ZipCount[] } | null> {
-  const neighborhood = neighborhoodForZip(zip)
+export async function getRestaurantCountsByNeighborhood(zipOrArea: string): Promise<{ neighborhood: string; counts: ZipCount[] } | null> {
+  const neighborhood = neighborhoodForZip(zipOrArea) ?? neighborhoodForArea(zipOrArea)
   if (!neighborhood) return null
   const zips = NEIGHBORHOOD_ZIPS[neighborhood]
   if (!zips) return null
