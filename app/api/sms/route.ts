@@ -185,6 +185,16 @@ export async function POST(request: NextRequest) {
       // Иначе - не отвечаем
       return createTwiMLResponse('')
     }
+
+    // First-contact welcome: when this is the user's very first interaction
+    // (zero prior queries), append a short tip about MENU at the bottom of
+    // the standard reply. Skipped for MENU/START/HELP/STOP since those
+    // already include the full instructions.
+    const priorQueryCount = await prisma.query.count({ where: { userId: user.id } })
+    const isFirstContact = priorQueryCount === 0
+    const FIRST_CONTACT_TIP =
+      `\n\n👋 First time? Reply MENU to see everything we can do.\n` +
+      `Or just type: "plumber 11213" / "pizza 10024" / "zmanim 11225".`
     const trimmed = body.trim()
     const upperTrimmed = trimmed.toUpperCase()
 
@@ -566,7 +576,7 @@ export async function POST(request: NextRequest) {
       await prisma.query.create({
         data: { userId: user.id, rawMessage: body, parsedCategory: 'minyan', parsedZip: zipMatch?.[0], parsedIntent: 'SEARCH', responseText, businessCount: shuls.length, processedAt: new Date() }
       })
-      return createTwiMLResponse(responseText)
+      return createTwiMLResponse(responseText + (isFirstContact ? FIRST_CONTACT_TIP : ''))
     }
 
     // ── Fast regex parser: skip OpenAI for simple "<category> <zip>" queries ──
@@ -618,7 +628,7 @@ export async function POST(request: NextRequest) {
             processedAt: new Date(),
           }
         })
-        return createTwiMLResponse(responseText)
+        return createTwiMLResponse(responseText + (isFirstContact ? FIRST_CONTACT_TIP : ''))
       }
 
       case 'search':
@@ -661,7 +671,7 @@ export async function POST(request: NextRequest) {
     }
 
     console.log(`⏱ TOTAL request: ${Date.now() - reqStart}ms`)
-    return createTwiMLResponse(responseText)
+    return createTwiMLResponse(responseText + (isFirstContact ? FIRST_CONTACT_TIP : ''))
 
   } catch (error: any) {
     console.log(`⏱ TOTAL request (error): ${Date.now() - reqStart}ms`)
