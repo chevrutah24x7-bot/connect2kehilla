@@ -96,6 +96,48 @@ function getOmerDay(hd: HDate): number | null {
 }
 
 /**
+ * Pirkei Avot chapter for the current week.
+ *
+ * Custom: between Pesach and Shavuot, on each Shabbos one chapter of Pirkei
+ * Avot is read at Mincha. There are 6 chapters total. Diaspora calendar:
+ * Pesach Nisan 15-22 (8 days), Shavuot Sivan 6-7. The first Shabbos AFTER
+ * Pesach's 8th day = Chapter 1; the next = Chapter 2; through Chapter 6.
+ * Once Shavuot starts, the line is hidden.
+ */
+export function getPirkeiAvotChapter(today: Date = new Date()): number | null {
+  const hd = new HDate(today)
+  const hebYear = hd.getFullYear()
+  const pesachEighthDay = new HDate(22, 1, hebYear).greg()
+  const shavuotStart = new HDate(6, 3, hebYear).greg()
+
+  if (today < pesachEighthDay) return null
+  if (today >= shavuotStart) return null
+
+  // First Shabbos strictly AFTER 8th day of Pesach.
+  const firstShabbos = new Date(pesachEighthDay)
+  firstShabbos.setDate(firstShabbos.getDate() + 1)
+  while (firstShabbos.getDay() !== 6 /* Saturday */) {
+    firstShabbos.setDate(firstShabbos.getDate() + 1)
+  }
+  if (today < firstShabbos) return null
+
+  // Most recent Saturday at-or-before today.
+  const dow = today.getDay()
+  const mostRecentShabbos = new Date(today)
+  if (dow !== 6) {
+    mostRecentShabbos.setDate(today.getDate() - ((dow + 1) % 7))
+  }
+
+  const msPerWeek = 7 * 24 * 60 * 60 * 1000
+  const weeksSinceFirst = Math.round(
+    (mostRecentShabbos.getTime() - firstShabbos.getTime()) / msPerWeek,
+  )
+  const chapter = weeksSinceFirst + 1
+  if (chapter < 1 || chapter > 6) return null
+  return chapter
+}
+
+/**
  * Format Omer day count in English and Hebrew
  * e.g. day 33 → "Day 33 — ל״ג לעומר (4 weeks, 5 days)"
  */
@@ -152,9 +194,13 @@ add your area.`
   const omerDay = getOmerDay(hd)
   const omerLine = omerDay ? `\n🌾 ${formatOmer(omerDay)}\n` : ''
 
+  // Pirkei Avot — Shabbos chapter, only between Pesach and Shavuot
+  const pirkeiChapter = getPirkeiAvotChapter(z.date)
+  const pirkeiLine = pirkeiChapter ? `\n📖 Pirkei Avot: Chapter ${pirkeiChapter}\n` : ''
+
   return `🕐 Zmanim — ${z.location}
 ${dayName}
-${hebrewDate}${omerLine}
+${hebrewDate}${omerLine}${pirkeiLine}
 עלות Dawn: ${fmtTime(z.alotHaShachar, loc.tzid)}
 הנץ Sunrise: ${fmtTime(z.sunrise, loc.tzid)}
 סוף ק״ש Shma: ${fmtTime(z.sofZmanShma, loc.tzid)}
