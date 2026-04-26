@@ -15,6 +15,7 @@ export interface Store {
   address?: string;
   phone?: string;
   hours?: string;
+  email?: string;        // Optional: orders/contact email shown in A reply
 }
 
 export interface Special {
@@ -65,9 +66,10 @@ const STORES: Store[] = [
     address: '317 Kingston Ave, Brooklyn, NY 11213',
     phone: '(718) 756-2999',
     hours: 'Sun–Wed 7:30AM–11PM • Thu 7:30AM–midnight • Fri until 2h before Shabbos • Motzai Shabbos 1h after Shabbos–midnight' },
-  { id: 'kleins_ch', name: "Klein's Grocery", apiBase: null, webUrl: 'https://kleinsfoodmarket.com/', area: 'Crown Heights', zips: ['11225', '11213', '11238'],
+  { id: 'kleins_ch', name: "Klein's Food Market", apiBase: null, webUrl: 'https://kleinsfoodmarket.com/', area: 'Crown Heights', zips: ['11225', '11213', '11238'],
     address: '504 Empire Blvd, Brooklyn, NY 11225',
     phone: '(718) 493-9045',
+    email: 'orders@kleinsfoodmarket.com',
     hours: 'Sun 8AM–7PM • Mon–Tue 8AM–8PM • Wed 8AM–9PM • Thu 8AM–10PM • Fri 8AM–4PM • Sat closed' },
 
   // ── Flatbush / Midwood ──────────────────────────────────────────────────
@@ -447,13 +449,15 @@ export function formatStoreInfoForSMS(store: Store, field: 'address' | 'hours'):
   if (field === 'address') {
     const parts = [`📍 ${store.name}`];
     if (store.address) parts.push(store.address);
-    if (store.phone) parts.push(store.phone);
+    if (store.phone) parts.push(`📞 ${store.phone}`);
+    if (store.email) parts.push(`📧 ${store.email}`);
     if (!store.address && !store.phone) parts.push('Address on file not available.');
     return parts.join('\n') + `\n\nReply SPECIALS for store list`;
   }
   // hours
   const parts = [`🕐 ${store.name} — Hours`];
   parts.push(store.hours || 'Call store to confirm hours.');
-  if (store.phone) parts.push(store.phone);
+  if (store.phone) parts.push(`📞 ${store.phone}`);
+  if (store.email) parts.push(`📧 ${store.email}`);
   return parts.join('\n') + `\n\nReply SPECIALS for store list`;
 }
