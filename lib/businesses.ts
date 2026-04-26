@@ -93,6 +93,48 @@ interface SearchResult {
 }
 
 // ============================================
+// Category synonym expansion — many DB rows use plural / variant tags
+// (plumber vs plumbing, doctor vs doctors). Expand the user's category
+// into all DB tag variants so one query finds them all.
+// ============================================
+const CATEGORY_SYNONYMS: Record<string, string[]> = {
+  plumber: ['plumber', 'plumbing', 'plumbing_and_heating', 'plumbing_heating'],
+  electrician: ['electrician', 'electricians', 'electrical'],
+  doctors: ['doctor', 'doctors'],
+  dentists: ['dentist', 'dentists'],
+  painters: ['painter', 'painters'],
+  carpenters: ['carpenter', 'carpenters'],
+  contractors: ['contractor', 'contractors', 'general_contractors'],
+  movers: ['movers', 'moving'],
+  flowers: ['flowers', 'florist', 'florists'],
+  cleaning_service: ['cleaning_service', 'cleaners'],
+  real_estate: ['real_estate', 'real_estate_management'],
+  mortgages: ['mortgages', 'mortgage'],
+  lawyers: ['lawyers', 'lawyer', 'attorneys'],
+  accountants: ['accountants', 'accountant', 'cpa'],
+  jewelry: ['jewelry', 'jewelry_repair'],
+  hair_salon: ['hair_salon', 'beauty_salon', 'haircuts_and_hair_styling'],
+  barber_shops: ['barber_shops', 'barber_shop'],
+  shoe_repair: ['shoe_repair'],
+  shoe_stores: ['shoe_stores', 'shoes'],
+  hotels: ['hotel', 'hotels', 'lodging'],
+  car_rentals: ['car_rentals', 'car_rental'],
+  car_service: ['car_service', 'car_services', 'limo', 'limousine'],
+  travel: ['travel', 'travel_agencies', 'travel_agency'],
+  insurance: ['insurance'],
+  tutoring: ['tutoring', 'tutor', 'tutors'],
+  wigs: ['wigs', 'sheitels'],
+  optical: ['optical', 'optometrist', 'opticians'],
+  pharmacies: ['pharmacies'],
+  tailoring: ['tailoring', 'tailors', 'tailor'],
+  photography: ['photography', 'photographer', 'photographers'],
+}
+function expandCategory(category: string): string[] {
+  const c = category.toLowerCase()
+  return CATEGORY_SYNONYMS[c] || [c]
+}
+
+// ============================================
 // Поиск бизнесов
 // ============================================
 export async function searchBusinesses(params: SearchParams): Promise<SearchResult[]> {
@@ -113,7 +155,7 @@ export async function searchBusinesses(params: SearchParams): Promise<SearchResu
           where: {
             isActive: true, approvalStatus: 'APPROVED' as const,
             id: { not: sponsored.id },
-            categories: { has: category.toLowerCase() },
+            categories: { hasSome: expandCategory(category.toLowerCase()) },
             ...(zipCode ? { zipCode } : area ? { area: { contains: area, mode: 'insensitive' } } : {}),
           },
           take: limit - 1,
@@ -189,10 +231,10 @@ export async function searchBusinesses(params: SearchParams): Promise<SearchResu
     isActive: true, approvalStatus: 'APPROVED' as const,
   }
 
-  // Поиск по категории (через массив тегов)
+  // Поиск по категории (через массив тегов) — expand to synonyms
   if (category) {
     where.categories = {
-      has: category.toLowerCase()
+      hasSome: expandCategory(category.toLowerCase())
     }
   }
 
@@ -247,7 +289,7 @@ export async function searchBusinesses(params: SearchParams): Promise<SearchResu
       businesses = await prisma.business.findMany({
         where: {
           isActive: true, approvalStatus: 'APPROVED' as const,
-          categories: { has: category.toLowerCase() },
+          categories: { hasSome: expandCategory(category.toLowerCase()) },
           area: { contains: areaFromZip, mode: 'insensitive' },
         },
         take: limit,
@@ -272,7 +314,7 @@ export async function searchBusinessesExpanded(params: SearchParams): Promise<Se
       where: {
         isActive: true, approvalStatus: 'APPROVED' as const,
         categories: {
-          has: category.toLowerCase()
+          hasSome: expandCategory(category.toLowerCase())
         }
       },
       take: limit,

@@ -190,12 +190,14 @@ const KEYWORD_TO_CATEGORY: Record<string, string> = {
   'שפיגל': 'glass_mirror', 'גלאז': 'glass_mirror',
 
   // Plumbing
+  'plumber': 'plumber', 'plumbers': 'plumber', 'plumbing': 'plumber',
   'leak': 'plumber', 'leaking': 'plumber', 'pipe': 'plumber', 'pipes': 'plumber',
   'faucet': 'plumber', 'toilet': 'plumber', 'drain': 'plumber', 'clogged': 'plumber',
   'boiler': 'boiler_repairs', 'boiler repair': 'boiler_repairs',
   'water heater': 'plumber', 'hot water': 'plumber',
 
   // Electrical
+  'electrician': 'electrician', 'electricians': 'electrician', 'electric': 'electrician', 'electrical': 'electrician',
   'wiring': 'electrician', 'outlet': 'electrician', 'light fixture': 'electrician',
   'circuit breaker': 'electrician', 'fuse': 'electrician', 'power outage': 'electrician',
 
@@ -239,7 +241,35 @@ const KEYWORD_TO_CATEGORY: Record<string, string> = {
   'hearing': 'hearing_aids', 'hearing aid': 'hearing_aids',
   'breast pump': 'breast_pumps',
   'wheelchair': 'surgical_supplies', 'walker': 'surgical_supplies',
-  'prescription': 'pharmacies', 'medication': 'pharmacies',
+  'pharmacy': 'pharmacies', 'pharmacies': 'pharmacies', 'drugstore': 'pharmacies', 'drug store': 'pharmacies',
+  'prescription': 'pharmacies', 'medication': 'pharmacies', 'apteka': 'pharmacies',
+  'doctor': 'doctors', 'doctors': 'doctors', 'physician': 'doctors', 'md': 'doctors',
+  'dentist': 'dentists', 'dentists': 'dentists',
+  'lawyer': 'lawyers', 'lawyers': 'lawyers', 'attorney': 'lawyers', 'attorneys': 'lawyers',
+  'accountant': 'accountants', 'accountants': 'accountants', 'cpa': 'accountants', 'tax preparer': 'accountants',
+  'florist': 'flowers', 'flowers': 'flowers', 'flower shop': 'flowers',
+  'photographer': 'photography', 'photo': 'photography', 'photographers': 'photography',
+  'jeweler': 'jewelry', 'jewelers': 'jewelry', 'jewelry': 'jewelry',
+  'optician': 'optical', 'optometrist': 'optical', 'eyeglasses': 'optical', 'glasses store': 'optical',
+  'painter': 'painters', 'painters': 'painters', 'painting': 'painters',
+  'carpenter': 'carpenters', 'carpenters': 'carpenters', 'carpentry': 'carpenters',
+  'contractor': 'contractors', 'contractors': 'contractors', 'general contractor': 'contractors',
+  'mover': 'movers', 'movers': 'movers', 'moving': 'movers', 'moving company': 'movers',
+  'cleaner': 'cleaning_service', 'cleaning': 'cleaning_service', 'cleaning service': 'cleaning_service',
+  'house cleaning': 'cleaning_service', 'maid service': 'cleaning_service',
+  'tutor': 'tutoring', 'tutors': 'tutoring', 'tutoring': 'tutoring',
+  'realtor': 'real_estate', 'real estate': 'real_estate', 'realestate': 'real_estate', 'real estate agent': 'real_estate',
+  'mortgage': 'mortgages', 'mortgages': 'mortgages', 'mortgage broker': 'mortgages',
+  'insurance': 'insurance', 'insurance agent': 'insurance', 'insurance broker': 'insurance',
+  'travel agent': 'travel', 'travel agency': 'travel', 'travel': 'travel',
+  'car rental': 'car_rentals', 'rental car': 'car_rentals',
+  'limo': 'car_service', 'limousine': 'car_service', 'car service': 'car_service',
+  'tailor': 'tailoring', 'tailoring': 'tailoring', 'alterations': 'tailoring',
+  'shoemaker': 'shoe_repair', 'shoe repair': 'shoe_repair',
+  'dry cleaner': 'cleaners', 'dry cleaners': 'cleaners', 'dry cleaning': 'cleaners',
+  'wig': 'wigs', 'wigs': 'wigs', 'sheitel': 'wigs', 'sheitels': 'wigs',
+  'barber': 'barber_shops', 'barbershop': 'barber_shops', 'barber shop': 'barber_shops',
+  'hair salon': 'hair_salon',
 
   // Events
   'wedding hall': 'halls', 'event space': 'halls', 'party hall': 'halls',
@@ -299,7 +329,7 @@ const KEYWORD_TO_CATEGORY: Record<string, string> = {
   'cholov yisroel': 'restaurant', 'chalav yisroel': 'restaurant', 'pas yisroel': 'restaurant',
 
   // ── Services (commonly searched) ──
-  'haircut': 'beauty', 'barber': 'beauty', 'salon': 'beauty', 'hair salon': 'beauty',
+  'haircut': 'haircuts_and_hair_styling', 'salon': 'hair_salon',
   'nails': 'beauty', 'manicure': 'beauty', 'pedicure': 'beauty', 'spa': 'beauty',
   'gym': 'gyms', 'fitness': 'gyms', 'yoga': 'gyms',
   'daycare': 'daycare', 'preschool': 'preschool', 'nursery': 'preschool',
