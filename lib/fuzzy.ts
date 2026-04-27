@@ -104,7 +104,7 @@ const CATEGORY_ALIASES: Record<string, string> = {
 // Area aliases & misspellings (neighborhoods within Brooklyn / upstate)
 const AREA_ALIASES: Record<string, string> = {
   // English
-  'willy': 'Williamsburg', 'wburg': 'Williamsburg', 'wmsburg': 'Williamsburg',
+  'willy': 'Williamsburg', 'wburg': 'Williamsburg', 'wmsburg': 'Williamsburg', 'wb': 'Williamsburg',
   'williamsburgh': 'Williamsburg', 'williamsberg': 'Williamsburg',
   'bp': 'Borough Park', 'boro park': 'Borough Park', 'boropark': 'Borough Park',
   'borough pk': 'Borough Park', 'boro pk': 'Borough Park',
@@ -292,6 +292,16 @@ const KEYWORD_TO_CATEGORY: Record<string, string> = {
   'beis din': 'beis_din', 'bais din': 'beis_din', 'beth din': 'beis_din',
   'bet din': 'beis_din', 'beit din': 'beis_din',
   'rabbinical court': 'beis_din', 'rabbinic court': 'beis_din',
+
+  // Pesach / Matza
+  'matza': 'matza', 'matzah': 'matza', 'matzo': 'matza', 'matzos': 'matza', 'matzot': 'matza',
+  'shmurah matza': 'matza', 'shmura matza': 'matza',
+  'pesach': 'pesach', 'passover': 'pesach',
+
+  // Gmach / Free Loans
+  'gmach': 'gmach', 'gemach': 'gmach', 'gemilut chasadim': 'gmach',
+  'free loan': 'gmach', 'free loans': 'gmach', 'hebrew free loan': 'gmach',
+  'interest-free loan': 'gmach', 'interest free loan': 'gmach',
 
   // ── Food / Restaurants (most common queries) ──
   'pizza': 'restaurant', 'pizzeria': 'restaurant', 'pizza shop': 'restaurant',
