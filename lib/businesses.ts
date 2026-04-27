@@ -105,6 +105,8 @@ const CATEGORY_SYNONYMS: Record<string, string[]> = {
   podiatrist: ['podiatrist', 'podiatrists', 'foot_doctor'],
   chiropractor: ['chiropractor', 'chiropractors'],
   pediatrician: ['pediatrician', 'pediatricians', 'pediatrics', 'pediatric'],
+  mikvah: ['mikvah', 'mikveh', 'womens_mikvah', 'mens_mikvah'],
+  auto_repair: ['auto_repair', 'mechanics', 'car_service'],
   painters: ['painter', 'painters'],
   carpenters: ['carpenter', 'carpenters'],
   contractors: ['contractor', 'contractors', 'general_contractors'],

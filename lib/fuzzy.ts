@@ -290,7 +290,7 @@ const KEYWORD_TO_CATEGORY: Record<string, string> = {
   'esrog': 'religious_articles', 'lulav': 'religious_articles',
   'sefer torah': 'sofrim', 'sofer': 'sofrim',
   'shaimos': 'shaimos_services',
-  'mikvah': 'businesses_organizations',
+  'mikvah': 'mikvah', 'mikveh': 'mikvah', 'womens mikvah': 'mikvah', "women's mikvah": 'mikvah',
 
   // Beis Din / Rabbinical Court
   'beis din': 'beis_din', 'bais din': 'beis_din', 'beth din': 'beis_din',
@@ -349,7 +349,7 @@ const KEYWORD_TO_CATEGORY: Record<string, string> = {
   'daycare': 'daycare', 'preschool': 'preschool', 'nursery': 'preschool',
   'school': 'schools', 'yeshiva': 'schools',
   'carwash': 'car_service', 'car wash': 'car_service',
-  'mechanic': 'auto_repair', 'auto repair': 'auto_repair',
+  'mechanic': 'auto_repair', 'auto repair': 'auto_repair', 'car repair': 'auto_repair', 'car mechanic': 'auto_repair', 'auto mechanic': 'auto_repair',
   'gas station': 'gas_stations', 'gas': 'gas_stations',
   'hotel': 'lodging', 'motel': 'lodging', 'bnb': 'lodging', 'airbnb': 'lodging',
 
