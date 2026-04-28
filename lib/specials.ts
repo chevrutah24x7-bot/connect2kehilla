@@ -272,8 +272,13 @@ export function formatStoreListForSMS(storeList?: Store[], areaLabel?: string): 
   return `${title}\n${lines.join('\n')}\n\nReply 1-${stores.length} to see specials`;
 }
 
-// ── Scraped specials (from JSON file, updated weekly via browser) ──
-const SCRAPED_MAX_AGE = 8 * 24 * 60 * 60 * 1000; // 8 days
+// ── Scraped specials ──
+// Updated weekly via GitHub Actions: .github/workflows/scrape-specials.yml
+// Cron: every Wednesday 9 AM ET (13:00 UTC).
+// 14-day max-age gives one full miss tolerance before specials silently
+// disappear from SMS replies (was 8 days — too tight when manual refresh
+// was the only update path).
+const SCRAPED_MAX_AGE = 14 * 24 * 60 * 60 * 1000; // 14 days
 let scrapedCache: Record<string, { specials: Special[]; scrapedAt: string }> | null = null;
 
 export function loadScrapedSpecials(): Record<string, { specials: Special[]; scrapedAt: string }> {
