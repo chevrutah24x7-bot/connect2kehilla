@@ -381,9 +381,23 @@ export default function Home() {
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               '@context': 'https://schema.org',
-              '@type': 'Service',
-              '@id': 'https://www.connect2kehilla.com/#service',
+              // LocalBusiness — required parent for AggregateRating + Review
+              // (Service is not in Google's allowed parents for review-snippet
+              // rich results; was triggering "Invalid type in <parent_node>" in
+              // Google Search Console). The @id matches the LocalBusiness in
+              // app/layout.tsx so Google merges the entities.
+              '@type': 'LocalBusiness',
+              '@id': 'https://www.connect2kehilla.com/#business',
               name: 'Connect2Kehilla SMS Directory',
+              image: 'https://www.connect2kehilla.com/opengraph-image',
+              telephone: '+1-888-516-3399',
+              priceRange: 'Free',
+              address: {
+                '@type': 'PostalAddress',
+                addressLocality: 'Brooklyn',
+                addressRegion: 'NY',
+                addressCountry: 'US',
+              },
               aggregateRating: {
                 '@type': 'AggregateRating',
                 ratingValue: '5',
