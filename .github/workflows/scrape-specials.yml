@@ -1,0 +1,61 @@
+name: Scrape store specials (Chestnut / Hatzlacha / Kahan's)
+
+# Schedule: every Wednesday at 13:00 UTC = 9:00 AM EDT (8:00 AM EST in winter).
+# Runs once a week, before stores typically refresh weekly flyers on Thursday.
+# Can also be triggered manually from the Actions tab.
+
+on:
+  schedule:
+    - cron: '0 13 * * 3'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write  # needed to commit the updated JSON back to the repo
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: pip install beautifulsoup4
+
+      - name: Set up Chromium
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+          install-dependencies: true
+
+      - name: Run scraper
+        env:
+          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: |
+          # If setup-chrome didn't expose a path, fall back to "google-chrome"
+          if [ -z "$CHROME_BIN" ]; then
+            CHROME_BIN=$(command -v google-chrome || command -v chromium-browser || command -v chromium)
+            export CHROME_BIN
+          fi
+          echo "Using Chrome at: $CHROME_BIN"
+          python3 scripts/scrape-store-specials.py
+
+      - name: Commit and push if changed
+        run: |
+          git config user.name "connect2kehilla-bot"
+          git config user.email "noreply@connect2kehilla.com"
+          if git diff --quiet data/scraped-specials.json; then
+            echo "No changes — skipping commit."
+            exit 0
+          fi
+          git add data/scraped-specials.json
+          git commit -m "chore(specials): weekly auto-scrape ($(date -u +%Y-%m-%d))
+
+          Updated by .github/workflows/scrape-specials.yml — automated weekly
+          refresh of Chestnut, Hatzlacha, and Kahan's specials."
+          git push
