@@ -41,8 +41,15 @@ const TTL_MS = TTL_DAYS * 24 * 60 * 60 * 1000
 function checkAuth(request: NextRequest): boolean {
   const authHeader = request.headers.get('authorization')
   const token = authHeader?.replace('Bearer ', '')
-  const adminPass = process.env.ADMIN_PASSWORD || process.env.CRON_SECRET
-  return Boolean(adminPass && token === adminPass)
+  // Accept any of the configured secret env vars — historically the project
+  // has used CRON_SECRET / ADMIN_PASSWORD; newer GitHub Actions workflows
+  // (this scraper) use SCRAPER_SECRET. Any one matching is fine.
+  const accepted = [
+    process.env.SCRAPER_SECRET,
+    process.env.ADMIN_PASSWORD,
+    process.env.CRON_SECRET,
+  ].filter(Boolean)
+  return Boolean(token && accepted.some((s) => s === token))
 }
 
 interface IncomingSpecial {

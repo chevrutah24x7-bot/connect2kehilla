@@ -41,16 +41,25 @@ jobs:
       - name: Run scraper (POSTs to /api/admin/upsert-specials)
         env:
           CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
-          SITE_URL: https://www.connect2kehilla.com
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ secrets.APP_URL }}
+          SCRAPER_SECRET: ${{ secrets.SCRAPER_SECRET }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: claude-sonnet-4-5
         run: |
           if [ -z "$CHROME_BIN" ]; then
             CHROME_BIN=$(command -v google-chrome || command -v chromium-browser || command -v chromium)
             export CHROME_BIN
           fi
           echo "Using Chrome at: $CHROME_BIN"
-          if [ -z "$CRON_SECRET" ]; then
-            echo "::error::CRON_SECRET secret is not set on this repo. Add it under Settings → Secrets and variables → Actions."
+          if [ -z "$SCRAPER_SECRET" ]; then
+            echo "::error::SCRAPER_SECRET is not set. Add it at Settings → Secrets and variables → Actions."
             exit 1
+          fi
+          if [ -z "$APP_URL" ]; then
+            echo "::error::APP_URL is not set. Add it at Settings → Secrets and variables → Actions (e.g. https://www.connect2kehilla.com)."
+            exit 1
+          fi
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::warning::ANTHROPIC_API_KEY is not set — image-OCR stores (Watson, Bingo) will be skipped."
           fi
           python3 scripts/scrape-store-specials.py
