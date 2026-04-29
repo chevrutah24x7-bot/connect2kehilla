@@ -64,47 +64,72 @@ USER_AGENT = (
 RENDER_BUDGET_MS = 25000
 
 # ============================================
-# Per-store config — localexpress.io platform.
-# Includes storeName + area for the upsert payload.
+# Per-store config.
+# Each entry has: url, storeName, area, platform.
+# Platform → which parser to use (localexpress vs shopify).
+#
+# NOT covered (image-based flyers — would need OCR):
+#   watsonsale.com   — moishas, goldbergs, krm, circus_fruits
+#   bingowholesale   — bingo_bp/lw/msy/inwood
 # ============================================
 STORES: Dict[str, dict] = {
+    # ─── localexpress.io platform (6 stores) ──────────────────────────
     "chestnut": {
         "url": "https://chestnutsupermarket.com/sale",
         "storeName": "Chestnut Supermarket",
         "area": "Williamsburg",
+        "platform": "localexpress",
     },
     "hatzlacha": {
         "url": "https://www.hatzlachakosher.com/specials",
         "storeName": "Hatzlacha Kosher",
         "area": "Williamsburg",
+        "platform": "localexpress",
     },
     "foodoo": {
         "url": "https://www.foodookosher.com/specials",
         "storeName": "Foodoo Kosher",
         "area": "Williamsburg",
+        "platform": "localexpress",
     },
     "kahans": {
         "url": "https://www.kahanskosher.com/specials",
         "storeName": "Kahan's Superette",
         "area": "Crown Heights",
+        "platform": "localexpress",
     },
     "glattmart": {
         "url": "https://www.glattmart.com/specials",
         "storeName": "Glatt Mart",
         "area": "Flatbush",
+        "platform": "localexpress",
     },
     "foodex": {
         "url": "https://www.foodexsupermarket.com/specials",
         "storeName": "Foodex Kosher Supermarket",
         "area": "Lakewood",
+        "platform": "localexpress",
+    },
+    # ─── Shopify platform (1 store) ───────────────────────────────────
+    "satmar_bp": {
+        "url": "https://satmarmeatsbp.com/collections/specials",
+        "storeName": "Satmar Meats (Boro Park)",
+        "area": "Borough Park",
+        "platform": "shopify",
     },
 }
 
-# All localexpress.io stores share the same selectors.
-SEL_CARD = "ProductCardWrapper-"
-SEL_TITLE = "ProductTitle-"
-SEL_PRICE = "ProductPrice-"
-SEL_OLD_PRICE = "PrevPrice-"
+# localexpress.io selectors (styled-components prefixes)
+LE_CARD = "ProductCardWrapper-"
+LE_TITLE = "ProductTitle-"
+LE_PRICE = "ProductPrice-"
+LE_OLD_PRICE = "PrevPrice-"
+
+# Shopify selectors (Dawn/standard themes)
+SHOPIFY_CARD = "card-wrapper.product-card-wrapper"
+SHOPIFY_TITLE = ".card__heading"
+SHOPIFY_SALE_PRICE = ".price-item--sale"
+SHOPIFY_REGULAR_PRICE = ".price-item--regular"
 
 
 def render_page(url: str) -> str:
@@ -134,18 +159,19 @@ def class_starts_with(prefix: str):
     return lambda v: bool(v and pat.search(v))
 
 
-def parse_specials(html: str) -> List[dict]:
+def parse_localexpress(html: str) -> List[dict]:
+    """localexpress.io React frontend with styled-components classes."""
     soup = BeautifulSoup(html, "html.parser")
-    cards = soup.find_all(class_=class_starts_with(SEL_CARD))
+    cards = soup.find_all(class_=class_starts_with(LE_CARD))
     specials = []
     seen = set()
     for card in cards:
-        title_el = card.find(class_=class_starts_with(SEL_TITLE))
-        price_el = card.find(class_=class_starts_with(SEL_PRICE))
-        old_price_el = card.find(class_=class_starts_with(SEL_OLD_PRICE))
+        title_el = card.find(class_=class_starts_with(LE_TITLE))
+        price_el = card.find(class_=class_starts_with(LE_PRICE))
+        old_price_el = card.find(class_=class_starts_with(LE_OLD_PRICE))
 
         if not title_el or not price_el or not old_price_el:
-            continue  # only keep items that are actually on sale
+            continue  # only keep items actually on sale (have a strikethrough price)
 
         name = re.sub(r"\s+", " ", title_el.get_text(separator=" ", strip=True))
         price = price_el.get_text(strip=True)
@@ -155,7 +181,6 @@ def parse_specials(html: str) -> List[dict]:
         if key in seen:
             continue
         seen.add(key)
-
         specials.append({
             "name": name,
             "price": price,
@@ -163,6 +188,53 @@ def parse_specials(html: str) -> List[dict]:
             "category": "Sale",
         })
     return specials
+
+
+def _clean_price(s: str) -> str:
+    """Shopify often prefixes 'Price ' on prices — strip it."""
+    return re.sub(r"^\s*price\s+", "", s, flags=re.IGNORECASE).strip()
+
+
+def parse_shopify(html: str) -> List[dict]:
+    """Shopify standard theme (Dawn etc.) — works for satmarmeatsbp.com."""
+    soup = BeautifulSoup(html, "html.parser")
+    cards = soup.select("div." + SHOPIFY_CARD.replace(".", " ").replace(" ", "."))
+    # The above produces ambiguous selector; do it directly:
+    cards = soup.select("div.card-wrapper.product-card-wrapper")
+    specials = []
+    seen = set()
+    for card in cards:
+        title_el = card.select_one(SHOPIFY_TITLE)
+        sale_el = card.select_one(SHOPIFY_SALE_PRICE)
+        reg_el = card.select_one(SHOPIFY_REGULAR_PRICE)
+        if not title_el or not sale_el:
+            continue
+
+        name = re.sub(r"\s+", " ", title_el.get_text(separator=" ", strip=True))
+        price = _clean_price(sale_el.get_text(separator=" ", strip=True))
+        old_price = _clean_price(reg_el.get_text(separator=" ", strip=True)) if reg_el else None
+
+        # Only set oldPrice if it's actually a discount (different from sale)
+        if old_price == price:
+            old_price = None
+
+        key = f"{name}|{price}"
+        if key in seen:
+            continue
+        seen.add(key)
+        specials.append({
+            "name": name,
+            "price": price,
+            "oldPrice": old_price,
+            "category": "Featured" if old_price is None else "Sale",
+        })
+    return specials
+
+
+PARSERS = {
+    "localexpress": parse_localexpress,
+    "shopify": parse_shopify,
+}
 
 
 def scrape_store(store_id: str, cfg: dict) -> Optional[List[dict]]:
@@ -177,7 +249,11 @@ def scrape_store(store_id: str, cfg: dict) -> Optional[List[dict]]:
         print("  ! 403 Forbidden — site blocked Chrome", file=sys.stderr)
         return None
 
-    specials = parse_specials(html)
+    parser = PARSERS.get(cfg.get("platform", "localexpress"))
+    if parser is None:
+        print(f"  ! unknown platform: {cfg.get('platform')}", file=sys.stderr)
+        return None
+    specials = parser(html)
     print(f"  -> parsed {len(specials)} specials", file=sys.stderr)
     return specials
 
