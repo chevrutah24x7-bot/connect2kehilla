@@ -1,0 +1,53 @@
+name: Import Torah Times Weekly Specials
+
+# Manually triggered. Each Monday/Tuesday Torah Times publishes a new
+# Weekly Supermarket Specials Guide at:
+#   https://issues.torahtimes.net/grocery/<WEEK-CODE>/
+# When the new URL drops, click "Run workflow" and paste the WEEK-CODE
+# (e.g. "84-29-26"). The workflow OCRs all pages via Claude Vision and
+# upserts specials into the StoreSpecial table for ~7 stores.
+
+on:
+  workflow_dispatch:
+    inputs:
+      week_code:
+        description: 'Issue code from URL (e.g. "84-29-26")'
+        required: true
+        type: string
+      dry_run:
+        description: 'Dry run — preview only, no DB writes'
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run importer
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SCRAPER_SECRET: ${{ secrets.SCRAPER_SECRET }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::ANTHROPIC_API_KEY not set in repo Secrets"
+            exit 1
+          fi
+          if [ -z "$SCRAPER_SECRET" ] && [ "${{ inputs.dry_run }}" = "false" ]; then
+            echo "::error::SCRAPER_SECRET not set in repo Secrets"
+            exit 1
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python3 scripts/import-torah-times.py "${{ inputs.week_code }}" --dry-run
+          else
+            python3 scripts/import-torah-times.py "${{ inputs.week_code }}"
+          fi
