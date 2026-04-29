@@ -48,6 +48,23 @@ const CATEGORY_ALIASES: Record<string, string> = {
   'bet din': 'beis_din', 'beit din': 'beis_din', 'beys din': 'beis_din',
   'rabbinical court': 'beis_din', 'rabbinic court': 'beis_din',
   'jewish court': 'beis_din', 'בית דין': 'beis_din', 'בעצ דין': 'beis_din',
+
+  // Hashgacha / Kashrus certifications
+  'ou': 'cert:OU', 'orthodox union': 'cert:OU',
+  'ok': 'cert:OK', 'ok kosher': 'cert:OK',
+  'star-k': 'cert:Star-K', 'star k': 'cert:Star-K', 'stark': 'cert:Star-K',
+  'kof-k': 'cert:KOF-K', 'kof k': 'cert:KOF-K', 'kofk': 'cert:KOF-K',
+  'chk': 'cert:CHK',
+  'crc': 'cert:CRC',
+  'vaad flatbush': 'cert:Vaad_Flatbush', 'vaad of flatbush': 'cert:Vaad_Flatbush',
+  'vaad five towns': 'cert:Vaad_5T', 'vaad 5t': 'cert:Vaad_5T',
+  'tartikov': 'cert:Tartikov',
+  'bobov': 'cert:Bobov',
+  'belz kashrus': 'cert:Belz', 'belz kosher': 'cert:Belz',
+  'beit yosef': 'cert:Beit_Yosef', 'bet yosef': 'cert:Beit_Yosef',
+  'badatz eida': 'cert:badatz_eida', 'eida hachareidis': 'cert:badatz_eida',
+  'hashgacha': 'cert:badatz_eida', 'mehadrin': 'cert:badatz_eida',
+
   'headquarters': 'headquarters', 'hq': 'headquarters',
   'publishing': 'publishing', 'publisher': 'publishing',
   'media': 'media', 'fund': 'fund', 'campaign': 'campaign',
