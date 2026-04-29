@@ -97,6 +97,12 @@ const STORES: Store[] = [
     address: '2818 Avenue U, Brooklyn, NY 11229',
     phone: '(718) 743-1900',
     hours: 'Sun 8AM–8PM • Mon–Wed 7AM–8PM • Thu 7AM–10PM • Fri 7AM–6PM • Sat closed' },
+  // Specials populated weekly via Torah Times importer.
+  { id: 'paperific_cia', name: 'Paperific Supermarket (Coney Island Ave)', apiBase: null, webUrl: 'https://www.paperificonline.com/', area: 'Flatbush', zips: ['11230'],
+    address: '1482 Coney Island Ave, Brooklyn, NY 11230',
+    phone: '(718) 252-9527',
+    email: 'ORDERSCIA@PAPERIFIC.COM',
+    hours: 'Mon–Tue 8AM–6PM • Wed–Thu 8AM–7:30PM • Fri 8AM–2PM • Sat closed' },
 
   // ── Borough Park ────────────────────────────────────────────────────────
   { id: 'breadberry', name: 'Breadberry', apiBase: 'https://breadberry.com/api', webUrl: 'https://breadberry.com/Brooklyn', area: 'Borough Park', zips: ['11204', '11219', '11218', '11230'] },
@@ -152,6 +158,16 @@ const STORES: Store[] = [
     address: '5214 13th Ave, Brooklyn, NY 11219',
     phone: '(718) 633-1600',
     hours: 'Sun–Wed 8AM–1AM • Thu 8AM–1:30AM • Fri 8:30AM–5PM • Sat closed' },
+  // Specials populated weekly via Torah Times importer (scripts/import-torah-times.py).
+  { id: 'paperific_bp', name: 'Paperific Supermarket (Boro Park)', apiBase: null, webUrl: 'https://www.paperificonline.com/', area: 'Borough Park', zips: ['11218', '11219'],
+    address: '1465 38th St, Brooklyn, NY 11218',
+    phone: '(718) 851-8393',
+    email: 'ORDERSBP@PAPERIFIC.COM',
+    hours: 'Mon–Tue 8AM–6PM • Wed–Thu 8AM–7:30PM • Fri 8AM–2PM • Sat closed (closed Jul–Aug)' },
+  { id: 'appetizing_plus', name: 'Appetizing Plus', apiBase: null, webUrl: 'https://watsonsale.com/boro-park/appetizing-plus/', area: 'Borough Park', zips: ['11204'],
+    address: '4801 18th Ave, Brooklyn, NY 11204',
+    phone: '(718) 438-0848',
+    hours: 'Sun 7AM–8PM • Mon–Wed 7AM–9PM • Thu 7AM–11PM • Fri 7AM–2hrs before Shabbos • Sat closed' },
 
   // ── Lakewood, NJ ────────────────────────────────────────────────────────
   { id: 'foodex', name: 'Foodex Kosher Supermarket', apiBase: null, scrapeUrl: 'https://www.foodexsupermarket.com/specials', webUrl: 'https://www.foodexsupermarket.com/specials', area: 'Lakewood', zips: ['08701'],
