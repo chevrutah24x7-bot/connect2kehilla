@@ -132,16 +132,50 @@ def detect_image_media_type(data: bytes) -> str:
 
 
 # ============================================
-# Discover total page count from config.js
+# Discover total page count by probing.
+#
+# We tried reading totalPageCount from config.js, but:
+#   - mobile/javascript/config.js — the value is templated; the real number
+#     is injected at runtime by JS, never in the static file.
+#   - javascript/config.js (desktop) — gets removed on the CDN within hours
+#     of issue publication, so it 404s for any non-current week.
+#
+# Reliable approach: probe /files/mobile/<n>.jpg sequentially. Real pages
+# return image/jpeg with size > 10 KB. Past the last page, the URL
+# returns HTML (~987 bytes) or a non-image cached blob from a different
+# issue's URL slot. Stop at the first non-image response.
 # ============================================
+PAGE_PROBE_LIMIT = 60        # safety cap — no real issue exceeds this
+MIN_REAL_PAGE_BYTES = 5000   # placeholder HTML pages are <1KB
+
+
+def looks_like_jpeg(data: bytes) -> bool:
+    return len(data) >= 4 and data[:3] == b"\xff\xd8\xff"
+
+
 def get_total_pages(week_code: str) -> int:
-    url = f"https://issues.torahtimes.net/grocery/{week_code}/javascript/config.js"
-    print(f"GET {url}", file=sys.stderr)
-    body = http_get(url).decode("utf-8", errors="replace")
-    m = re.search(r"totalPageCount\s*=\s*(\d+)", body)
-    if not m:
-        raise RuntimeError("Could not find totalPageCount in config.js")
-    return int(m.group(1))
+    """Probe pages sequentially. Stop at first non-image."""
+    base = f"https://issues.torahtimes.net/grocery/{week_code}/files/mobile"
+    print(f"Probing pages at {base}/N.jpg ...", file=sys.stderr)
+    last_real = 0
+    for n in range(1, PAGE_PROBE_LIMIT + 1):
+        try:
+            data = http_get(f"{base}/{n}.jpg", timeout=15)
+        except Exception as e:
+            print(f"  page {n}: error ({e}) — stopping", file=sys.stderr)
+            break
+        if not looks_like_jpeg(data) or len(data) < MIN_REAL_PAGE_BYTES:
+            print(f"  page {n}: non-image ({len(data)}b) — boundary detected",
+                  file=sys.stderr)
+            break
+        last_real = n
+    if last_real == 0:
+        raise RuntimeError(
+            f"No real pages found at {base}/N.jpg — issue {week_code} "
+            f"may not exist or URL format has changed"
+        )
+    print(f"  -> {last_real} pages", file=sys.stderr)
+    return last_real
 
 
 # ============================================
