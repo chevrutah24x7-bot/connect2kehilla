@@ -148,14 +148,16 @@ export async function POST(request: NextRequest) {
     const e = existingByName.get(name)
     if (!e) {
       // New item — INSERT
+      // Coerce undefined → null for Prisma (StoreSpecial fields are
+      // `string | null`, not `string | null | undefined`).
       inserts.push({
         storeId,
         storeName,
-        area: area || null,
+        area: area ?? null,
         name,
         price: n.price,
-        oldPrice: n.oldPrice,
-        category: n.category,
+        oldPrice: n.oldPrice ?? null,
+        category: n.category ?? null,
         scrapedAt: now,
         expiresAt: newExpiresAt,
       })
