@@ -59,13 +59,22 @@ STORE_MAP: List[tuple] = [
     (re.compile(r"moisha", re.I),                    "moishas", "Moisha's Discount Supermarket", "Flatbush"),
     (re.compile(r"glatt mart", re.I),                "glattmart", "Glatt Mart", "Flatbush"),
     (re.compile(r"goldberg", re.I),                  "goldbergs", "Goldberg's Freshmarket", "Borough Park"),
-    (re.compile(r"landau", re.I),                    "landaus", "Landau's Market", "Borough Park"),
+    (re.compile(r"landau", re.I),                    "landaus", "Landau's Supermarket", "Borough Park"),
     (re.compile(r"mountain fruit|shopmountainfruit", re.I), "mountainfruit", "Mountain Fruit", "Flatbush"),
     (re.compile(r"circus fruit", re.I),              "circus_fruits", "Circus Fruits", "Borough Park"),
-    # Below: stores not yet in lib/specials.ts STORES array — would log "skipped"
+    (re.compile(r"appetizing plus", re.I),           "appetizing_plus", "Appetizing Plus", "Borough Park"),
+    # Paperific has 2 locations — Torah Times typically dedicates separate
+    # pages to each (BP page 6, Coney Island Ave page 7). The OCR will
+    # sometimes return just "Paperific" — we route that to the BP location
+    # by default, but if "Coney Island" or "CIA" appears in storeName we
+    # route to the Flatbush location instead.
+    (re.compile(r"paperific.*coney|paperific.*cia|coney.*paperific", re.I),
+                                                     "paperific_cia", "Paperific Supermarket (Coney Island Ave)", "Flatbush"),
+    (re.compile(r"paperific", re.I),                 "paperific_bp", "Paperific Supermarket (Boro Park)", "Borough Park"),
+    # Skipped: "The Cut Above" — operates inside Moisha's (315 Ave M) and
+    # at 1333 39th St BP. Specials overlap with Moisha's meat dept on
+    # page 8. Keeping unmapped to avoid duplicate entries.
     (re.compile(r"the cut above", re.I),             None, "The Cut Above", "Borough Park"),
-    (re.compile(r"paperific", re.I),                 None, "Paperific Supermarket", "Borough Park"),
-    (re.compile(r"appetizing plus", re.I),           None, "Appetizing Plus", "Borough Park"),
 ]
 
 
