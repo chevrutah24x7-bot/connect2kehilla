@@ -1,16 +1,20 @@
-name: Scrape store specials (Chestnut / Hatzlacha / Kahan's)
+name: Scrape store specials (diff-sync to DB)
 
-# Schedule: every Wednesday at 13:00 UTC = 9:00 AM EDT (8:00 AM EST in winter).
-# Runs once a week, before stores typically refresh weekly flyers on Thursday.
-# Can also be triggered manually from the Actions tab.
+# Runs twice a week:
+#   - Sunday  21:00 ET (Mon 01:00 UTC) — early check
+#   - Wednesday 09:00 ET (Wed 13:00 UTC) — local stores update Tue/Wed
+#
+# Both runs do the same thing: scrape, diff against DB, only change what
+# differs. Items unchanged keep their original scrapedAt — useful for
+# spotting "stable since X". Items missing from the new scrape are removed.
+#
+# Manual trigger via Actions tab → "Run workflow".
 
 on:
   schedule:
-    - cron: '0 13 * * 3'
+    - cron: '0 1 * * 1'   # Sunday 21:00 ET = Monday 01:00 UTC
+    - cron: '0 13 * * 3'  # Wednesday 09:00 ET = Wednesday 13:00 UTC
   workflow_dispatch: {}
-
-permissions:
-  contents: write  # needed to commit the updated JSON back to the repo
 
 jobs:
   scrape:
@@ -28,34 +32,34 @@ jobs:
         run: pip install beautifulsoup4
 
       - name: Set up Chromium
+        id: setup-chrome
         uses: browser-actions/setup-chrome@v1
         with:
           chrome-version: stable
           install-dependencies: true
 
-      - name: Run scraper
+      - name: Run scraper (POSTs to /api/admin/upsert-specials)
         env:
           CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
+          APP_URL: ${{ secrets.APP_URL }}
+          SCRAPER_SECRET: ${{ secrets.SCRAPER_SECRET }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: claude-sonnet-4-5
         run: |
-          # If setup-chrome didn't expose a path, fall back to "google-chrome"
           if [ -z "$CHROME_BIN" ]; then
             CHROME_BIN=$(command -v google-chrome || command -v chromium-browser || command -v chromium)
             export CHROME_BIN
           fi
           echo "Using Chrome at: $CHROME_BIN"
-          python3 scripts/scrape-store-specials.py
-
-      - name: Commit and push if changed
-        run: |
-          git config user.name "connect2kehilla-bot"
-          git config user.email "noreply@connect2kehilla.com"
-          if git diff --quiet data/scraped-specials.json; then
-            echo "No changes — skipping commit."
-            exit 0
+          if [ -z "$SCRAPER_SECRET" ]; then
+            echo "::error::SCRAPER_SECRET is not set. Add it at Settings → Secrets and variables → Actions."
+            exit 1
           fi
-          git add data/scraped-specials.json
-          git commit -m "chore(specials): weekly auto-scrape ($(date -u +%Y-%m-%d))
-
-          Updated by .github/workflows/scrape-specials.yml — automated weekly
-          refresh of Chestnut, Hatzlacha, and Kahan's specials."
-          git push
+          if [ -z "$APP_URL" ]; then
+            echo "::error::APP_URL is not set. Add it at Settings → Secrets and variables → Actions (e.g. https://www.connect2kehilla.com)."
+            exit 1
+          fi
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::warning::ANTHROPIC_API_KEY is not set — image-OCR stores (Watson, Bingo) will be skipped."
+          fi
+          python3 scripts/scrape-store-specials.py
