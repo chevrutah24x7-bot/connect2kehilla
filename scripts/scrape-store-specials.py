@@ -60,8 +60,11 @@ CHROME = os.environ.get(
 SITE_URL = (os.environ.get("APP_URL") or os.environ.get("SITE_URL") or
             "https://www.connect2kehilla.com").rstrip("/")
 # SCRAPER_SECRET is the GH Actions secret name; CRON_SECRET kept for back compat.
-SCRAPER_SECRET = os.environ.get("SCRAPER_SECRET") or os.environ.get("CRON_SECRET") or ""
-ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+# .strip() guards against trailing newline/whitespace in the GH secret value
+# (otherwise urllib rejects the Authorization header as "Invalid header value").
+SCRAPER_SECRET = (os.environ.get("SCRAPER_SECRET") or
+                  os.environ.get("CRON_SECRET") or "").strip()
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
 ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-5")
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -325,15 +328,25 @@ def find_flyer_image_url(html: str, selector: str) -> Optional[str]:
     """
     soup = BeautifulSoup(html, "html.parser")
     if "wixstatic" in selector:
-        # Bingo case — find largest Wix image by w_NNN parameter
+        # Bingo case — find largest Wix image by w_NNN parameter, but exclude
+        # known non-flyer images (instagram icons, social media badges, etc).
+        BLOCKLIST = ['instagram', 'facebook', 'twitter', 'logo', 'icon',
+                     'social', 'app_', 'media_popular', 'whatsapp']
         imgs = soup.find_all("img", src=re.compile(r"wixstatic"))
         best = None
         best_w = 0
         for img in imgs:
             src = img.get("src", "")
+            lc = src.lower()
+            if any(b in lc for b in BLOCKLIST):
+                continue
             m = re.search(r"w_(\d+)", src)
             if m:
                 w = int(m.group(1))
+                # Real flyer images are at least 400px wide — filter out
+                # thumbnails and icons.
+                if w < 400:
+                    continue
                 if w > best_w:
                     best_w = w
                     best = src
