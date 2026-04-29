@@ -213,6 +213,11 @@ SHOPIFY_REGULAR_PRICE = ".price-item--regular"
 
 def render_page(url: str) -> str:
     print(f"  Rendering {url} ...", file=sys.stderr)
+    # Anti-detection flags — without these, some sites (kahanskosher.com)
+    # detect headless Chrome and serve a stripped-down 31KB shell instead
+    # of the full 356KB SPA with products.
+    #   --disable-blink-features=AutomationControlled  hides navigator.webdriver
+    #   --window-size makes layout deterministic, helps responsive SPAs
     result = subprocess.run(
         [
             CHROME,
@@ -220,6 +225,8 @@ def render_page(url: str) -> str:
             "--disable-gpu",
             "--no-sandbox",
             "--disable-dev-shm-usage",
+            "--disable-blink-features=AutomationControlled",
+            "--window-size=1366,768",
             "--dump-dom",
             f"--virtual-time-budget={RENDER_BUDGET_MS}",
             f"--user-agent={USER_AGENT}",
