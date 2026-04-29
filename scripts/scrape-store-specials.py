@@ -1,23 +1,42 @@
 #!/usr/bin/env python3
 """
-Scrape weekly specials from kosher grocery store websites that don't expose
-a public JSON API (Chestnut, Hatzlacha, Kahan's, Foodoo, Glatt Mart, Moisha's).
+Scrape weekly specials from kosher grocery store websites.
 
-These sites are React-rendered, so we use headless Chrome (or Chromium in
-GitHub Actions) to render the page first, then parse the resulting DOM.
+Covers stores on the localexpress.io platform — they all share the same
+React frontend with styled-components class prefixes:
+  ProductCardWrapper- / ProductTitle- / ProductPrice- / PrevPrice-
 
-Output: data/scraped-specials.json — merged with existing entries (stores
-not scraped this run keep their previous data so a partial failure doesn't
-wipe everything).
+Currently covered (6 stores):
+  Williamsburg:   chestnut, hatzlacha, foodoo
+  Crown Heights:  kahans
+  Flatbush:       glattmart
+  Lakewood:       foodex
+
+NOT yet covered (different platforms — TODO):
+  watsonsale.com:        moishas, goldbergs, krm, circus_fruits
+  satmarmeatsbp.com:     satmar_bp           (Shopify)
+  bingowholesale.com:    bingo_bp/lw/msy/inwood (single URL, complex layout)
+
+After scraping each store, the script POSTs the result to the admin
+endpoint /api/admin/upsert-specials, which does a minimal-diff sync against
+the StoreSpecial DB table — only changes price/oldPrice/category fields
+that actually differ, and removes items no longer on sale. Items that
+haven't changed get their TTL refreshed but keep their original scrapedAt.
 
 Usage:
-  python3 scripts/scrape-store-specials.py                  # all stores
-  python3 scripts/scrape-store-specials.py chestnut         # one store
-  python3 scripts/scrape-store-specials.py --dry-run        # parse, don't write
-  CHROME_BIN=/usr/bin/chromium python3 scripts/scrape-store-specials.py  # CI
+  python3 scripts/scrape-store-specials.py
+  python3 scripts/scrape-store-specials.py chestnut hatzlacha
+  python3 scripts/scrape-store-specials.py --dry-run
+  CHROME_BIN=/usr/bin/chromium \\
+    SITE_URL=https://www.connect2kehilla.com \\
+    CRON_SECRET=xxx \\
+    python3 scripts/scrape-store-specials.py     # CI mode
 
 Env vars:
-  CHROME_BIN  — path to Chrome/Chromium binary (default: macOS Chrome)
+  CHROME_BIN     — path to Chrome/Chromium (default: macOS Chrome.app)
+  SITE_URL       — base URL of the deployed app (default: https://www.connect2kehilla.com)
+  CRON_SECRET    — Bearer token for the admin endpoint
+  SCRAPE_DRY_RUN — if "1", parse only, don't POST
 """
 import argparse
 import json
@@ -25,8 +44,9 @@ import os
 import re
 import subprocess
 import sys
+import urllib.request
+import urllib.error
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import List, Dict, Optional
 
 from bs4 import BeautifulSoup
@@ -35,53 +55,66 @@ CHROME = os.environ.get(
     "CHROME_BIN",
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 )
+SITE_URL = os.environ.get("SITE_URL", "https://www.connect2kehilla.com").rstrip("/")
+CRON_SECRET = os.environ.get("CRON_SECRET", "")
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36"
 )
 RENDER_BUDGET_MS = 25000
-OUTPUT = Path("data/scraped-specials.json")
-
 
 # ============================================
-# Per-store config: URL + DOM selectors.
-# Most kosher sites we target run on localexpress.io React frontend, which
-# uses styled-components. We match on the static class-name prefix.
+# Per-store config — localexpress.io platform.
+# Includes storeName + area for the upsert payload.
 # ============================================
-STORES = {
+STORES: Dict[str, dict] = {
     "chestnut": {
         "url": "https://chestnutsupermarket.com/sale",
-        "card": "ProductCardWrapper-",
-        "title": "ProductTitle-",
-        "price": "ProductPrice-",
-        "old_price": "PrevPrice-",
+        "storeName": "Chestnut Supermarket",
+        "area": "Williamsburg",
     },
     "hatzlacha": {
         "url": "https://www.hatzlachakosher.com/specials",
-        "card": "ProductCardWrapper-",
-        "title": "ProductTitle-",
-        "price": "ProductPrice-",
-        "old_price": "PrevPrice-",
+        "storeName": "Hatzlacha Kosher",
+        "area": "Williamsburg",
+    },
+    "foodoo": {
+        "url": "https://www.foodookosher.com/specials",
+        "storeName": "Foodoo Kosher",
+        "area": "Williamsburg",
     },
     "kahans": {
         "url": "https://www.kahanskosher.com/specials",
-        "card": "ProductCardWrapper-",
-        "title": "ProductTitle-",
-        "price": "ProductPrice-",
-        "old_price": "PrevPrice-",
+        "storeName": "Kahan's Superette",
+        "area": "Crown Heights",
+    },
+    "glattmart": {
+        "url": "https://www.glattmart.com/specials",
+        "storeName": "Glatt Mart",
+        "area": "Flatbush",
+    },
+    "foodex": {
+        "url": "https://www.foodexsupermarket.com/specials",
+        "storeName": "Foodex Kosher Supermarket",
+        "area": "Lakewood",
     },
 }
 
+# All localexpress.io stores share the same selectors.
+SEL_CARD = "ProductCardWrapper-"
+SEL_TITLE = "ProductTitle-"
+SEL_PRICE = "ProductPrice-"
+SEL_OLD_PRICE = "PrevPrice-"
+
 
 def render_page(url: str) -> str:
-    """Use headless Chrome to render JS and dump DOM."""
     print(f"  Rendering {url} ...", file=sys.stderr)
     result = subprocess.run(
         [
             CHROME,
             "--headless=new",
             "--disable-gpu",
-            "--no-sandbox",  # required in CI containers
+            "--no-sandbox",
             "--disable-dev-shm-usage",
             "--dump-dom",
             f"--virtual-time-budget={RENDER_BUDGET_MS}",
@@ -101,15 +134,15 @@ def class_starts_with(prefix: str):
     return lambda v: bool(v and pat.search(v))
 
 
-def parse_specials(html: str, cfg: dict) -> List[dict]:
+def parse_specials(html: str) -> List[dict]:
     soup = BeautifulSoup(html, "html.parser")
-    cards = soup.find_all(class_=class_starts_with(cfg["card"]))
+    cards = soup.find_all(class_=class_starts_with(SEL_CARD))
     specials = []
     seen = set()
     for card in cards:
-        title_el = card.find(class_=class_starts_with(cfg["title"]))
-        price_el = card.find(class_=class_starts_with(cfg["price"]))
-        old_price_el = card.find(class_=class_starts_with(cfg["old_price"]))
+        title_el = card.find(class_=class_starts_with(SEL_TITLE))
+        price_el = card.find(class_=class_starts_with(SEL_PRICE))
+        old_price_el = card.find(class_=class_starts_with(SEL_OLD_PRICE))
 
         if not title_el or not price_el or not old_price_el:
             continue  # only keep items that are actually on sale
@@ -129,12 +162,11 @@ def parse_specials(html: str, cfg: dict) -> List[dict]:
             "oldPrice": old_price,
             "category": "Sale",
         })
-
     return specials
 
 
-def scrape_store(store_id: str, cfg: dict) -> Optional[dict]:
-    print(f"\n[{store_id}]", file=sys.stderr)
+def scrape_store(store_id: str, cfg: dict) -> Optional[List[dict]]:
+    print(f"\n[{store_id}] {cfg['storeName']}", file=sys.stderr)
     try:
         html = render_page(cfg["url"])
     except Exception as e:
@@ -145,18 +177,45 @@ def scrape_store(store_id: str, cfg: dict) -> Optional[dict]:
         print("  ! 403 Forbidden — site blocked Chrome", file=sys.stderr)
         return None
 
-    specials = parse_specials(html, cfg)
+    specials = parse_specials(html)
     print(f"  -> parsed {len(specials)} specials", file=sys.stderr)
+    return specials
 
-    if not specials:
-        print("  ! no specials parsed — skipping update for this store",
-              file=sys.stderr)
+
+def post_upsert(store_id: str, cfg: dict, specials: List[dict]) -> Optional[dict]:
+    if not CRON_SECRET:
+        print("  ! CRON_SECRET not set — cannot POST upsert", file=sys.stderr)
         return None
 
-    return {
+    url = f"{SITE_URL}/api/admin/upsert-specials"
+    body = json.dumps({
+        "storeId": store_id,
+        "storeName": cfg["storeName"],
+        "area": cfg["area"],
         "specials": specials,
-        "scrapedAt": datetime.now(timezone.utc).isoformat(),
-    }
+        "preserveOnEmpty": True,
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {CRON_SECRET}",
+            "User-Agent": "connect2kehilla-scraper/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        print(f"  ! POST failed: HTTP {e.code} — {e.read().decode('utf-8')[:200]}",
+              file=sys.stderr)
+        return None
+    except Exception as e:
+        print(f"  ! POST failed: {e}", file=sys.stderr)
+        return None
 
 
 def main() -> int:
@@ -164,7 +223,8 @@ def main() -> int:
     ap.add_argument("stores", nargs="*",
                     help=f"Store IDs to scrape (default: all). Available: {', '.join(STORES)}")
     ap.add_argument("--dry-run", action="store_true",
-                    help="Parse but don't write output file")
+                    default=os.environ.get("SCRAPE_DRY_RUN") == "1",
+                    help="Scrape but don't POST to upsert endpoint")
     args = ap.parse_args()
 
     targets = args.stores or list(STORES.keys())
@@ -174,48 +234,45 @@ def main() -> int:
               file=sys.stderr)
         return 1
 
-    if OUTPUT.exists():
-        existing = json.loads(OUTPUT.read_text(encoding="utf-8"))
-    else:
-        existing = {}
-
-    updated = dict(existing)
     summary = []
     failures = 0
 
     for store_id in targets:
-        result = scrape_store(store_id, STORES[store_id])
-        if result is None:
-            old_at = existing.get(store_id, {}).get("scrapedAt", "—")
-            summary.append((store_id, "FAILED", 0, old_at))
+        cfg = STORES[store_id]
+        specials = scrape_store(store_id, cfg)
+        if specials is None:
+            summary.append((store_id, "SCRAPE_FAILED", 0, "—"))
             failures += 1
             continue
-        updated[store_id] = result
-        summary.append((store_id, "OK", len(result["specials"]),
-                        result["scrapedAt"]))
+        if not specials:
+            summary.append((store_id, "EMPTY", 0, "preserved (preserveOnEmpty=true)"))
+            continue
+
+        if args.dry_run:
+            summary.append((store_id, "DRY_RUN", len(specials), "—"))
+            continue
+
+        result = post_upsert(store_id, cfg, specials)
+        if result is None:
+            summary.append((store_id, "UPSERT_FAILED", len(specials), "—"))
+            failures += 1
+            continue
+
+        outcome = (
+            f"+{result.get('added',0)} ~{result.get('updated',0)} "
+            f"={result.get('unchanged',0)} -{result.get('removed',0)}"
+        )
+        summary.append((store_id, "OK", len(specials), outcome))
 
     print("\n=== SUMMARY ===", file=sys.stderr)
-    print(f"  {'store':<12} {'status':<8} {'count':>6}  scrapedAt",
-          file=sys.stderr)
-    for store_id, status, count, when in summary:
-        print(f"  {store_id:<12} {status:<8} {count:>6}  {when}",
+    print(f"  {'store':<12} {'status':<14} {'count':>6}  diff", file=sys.stderr)
+    for store_id, status, count, outcome in summary:
+        print(f"  {store_id:<12} {status:<14} {count:>6}  {outcome}",
               file=sys.stderr)
 
-    if args.dry_run:
-        print("\nDRY RUN — not writing file", file=sys.stderr)
-        return 0
-
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(
-        json.dumps(updated, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
-    size_kb = OUTPUT.stat().st_size / 1024
-    print(f"\nWrote {OUTPUT} ({size_kb:.1f} KB)", file=sys.stderr)
-
-    # Exit non-zero if EVERY target failed (prevents pointless commit in CI)
+    # Exit non-zero only if EVERY store failed
     if failures == len(targets):
-        print("ERROR: all stores failed — nothing updated", file=sys.stderr)
+        print("\nERROR: all stores failed", file=sys.stderr)
         return 1
     return 0
 
