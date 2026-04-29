@@ -105,7 +105,7 @@ STORES: Dict[str, dict] = {
         "url": "https://www.kahanskosher.com/specials",
         "storeName": "Kahan's Superette",
         "area": "Crown Heights",
-        "platform": "localexpress",
+        "platform": "kahans",  # Custom Angular site — own selectors
     },
     "glattmart": {
         "url": "https://www.glattmart.com/specials",
@@ -310,9 +310,66 @@ def parse_shopify(html: str, cfg: dict = None) -> List[dict]:
     return specials
 
 
+def parse_kahans(html: str, cfg: dict = None) -> List[dict]:
+    """Kahan's Superette uses a custom Angular-based ecommerce frontend.
+    Selectors verified 2026-04-29 against kahanskosher.com/specials.
+
+    Per card structure:
+      div.item.special-item
+        .text                  → product name (e.g. "Shmurah Matzah Whole Wheat")
+        .sale-price            → "Sale price$15.99instead"
+        .regular-price         → "Regular price$43.99"
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    cards = soup.select("div.item.special-item")
+    specials: List[dict] = []
+    seen = set()
+    for card in cards:
+        # Title
+        name_el = card.select_one(".text")
+        if not name_el:
+            continue
+        name = re.sub(r"\s+", " ", name_el.get_text(separator=" ", strip=True))
+        if not name:
+            continue
+
+        # Sale price — "Sale price$15.99instead" → "$15.99"
+        sale_el = card.select_one(".sale-price")
+        if not sale_el:
+            continue
+        sale_txt = sale_el.get_text(separator=" ", strip=True)
+        m = re.search(r"\$[\d.,]+", sale_txt)
+        if not m:
+            continue
+        price = m.group(0)
+
+        # Regular price — "Regular price$43.99" → "$43.99" (or null)
+        reg_el = card.select_one(".regular-price")
+        old_price = None
+        if reg_el:
+            reg_txt = reg_el.get_text(separator=" ", strip=True)
+            rm = re.search(r"\$[\d.,]+", reg_txt)
+            if rm and rm.group(0) != price:
+                old_price = rm.group(0)
+
+        key = f"{name}|{price}"
+        if key in seen:
+            continue
+        seen.add(key)
+
+        specials.append({
+            "name": name,
+            "price": price,
+            "oldPrice": old_price,
+            "category": "Sale" if old_price else "Featured",
+        })
+    return specials
+
+
 PARSERS = {
     "localexpress": parse_localexpress,
     "shopify": parse_shopify,
+    "kahans": parse_kahans,
 }
 
 
