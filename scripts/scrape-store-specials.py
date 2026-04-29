@@ -323,7 +323,8 @@ def parse_kahans(html: str, cfg: dict = None) -> List[dict]:
 
     Per card structure:
       div.item.special-item
-        .text                  → product name (e.g. "Shmurah Matzah Whole Wheat")
+        .name                  → product name (e.g. "Shmurah Matzah Whole Wheat")
+                                 (NOT .text — that matches the "Add" button)
         .sale-price            → "Sale price$15.99instead"
         .regular-price         → "Regular price$43.99"
     """
@@ -332,12 +333,12 @@ def parse_kahans(html: str, cfg: dict = None) -> List[dict]:
     specials: List[dict] = []
     seen = set()
     for card in cards:
-        # Title
-        name_el = card.select_one(".text")
+        # Title — `.name` is the actual product name; `.text` is the button label.
+        name_el = card.select_one(".name")
         if not name_el:
             continue
         name = re.sub(r"\s+", " ", name_el.get_text(separator=" ", strip=True))
-        if not name:
+        if not name or name.lower() in ("add", "item", ""):
             continue
 
         # Sale price — "Sale price$15.99instead" → "$15.99"
