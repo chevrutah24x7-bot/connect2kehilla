@@ -63,6 +63,21 @@ export async function POST(request: NextRequest) {
   const messageId = cb.message?.message_id
 
   try {
+    // Idempotency — refuse double-decisions but tell the admin clearly
+    const existing = await prisma.torahClass.findUnique({ where: { id: parsed.id } })
+    if (!existing) {
+      await answerCallbackQuery(cb.id, '⚠️ Submission not found (id mismatch)', true)
+      return NextResponse.json({ ok: false, error: 'not_found' }, { status: 404 })
+    }
+    if (existing.approvalStatus !== 'PENDING') {
+      await answerCallbackQuery(
+        cb.id,
+        `Already ${existing.approvalStatus.toLowerCase()} by ${existing.reviewedBy ?? 'admin'}`,
+        true,
+      )
+      return NextResponse.json({ ok: true, alreadyDecided: existing.approvalStatus })
+    }
+
     if (parsed.action === 'approve') {
       const cls = await prisma.torahClass.update({
         where: { id: parsed.id },

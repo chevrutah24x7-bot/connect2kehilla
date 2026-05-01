@@ -85,15 +85,21 @@ export async function editMessageText(
   chatId: string | number,
   messageId: number,
   text: string,
-  parseMode: 'HTML' | 'MarkdownV2' = 'HTML',
+  opts: { parseMode?: 'HTML' | 'MarkdownV2'; clearKeyboard?: boolean } = {},
 ): Promise<TelegramResponse> {
-  return call('editMessageText', {
+  const body: Record<string, any> = {
     chat_id: chatId,
     message_id: messageId,
     text,
-    parse_mode: parseMode,
+    parse_mode: opts.parseMode ?? 'HTML',
     disable_web_page_preview: true,
-  })
+  }
+  // Telegram quirk: omitting reply_markup leaves the existing inline
+  // keyboard intact. To remove buttons, send an empty inline_keyboard.
+  if (opts.clearKeyboard !== false) {
+    body.reply_markup = { inline_keyboard: [] }
+  }
+  return call('editMessageText', body)
 }
 
 export async function answerCallbackQuery(
@@ -196,9 +202,28 @@ export async function markMessageDecided(
 ): Promise<TelegramResponse> {
   const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ')
   const banner = decision === 'APPROVED'
-    ? `\n\n✅ <b>APPROVED</b> by ${escapeHtml(reviewer)} at ${stamp} UTC`
-    : `\n\n❌ <b>REJECTED</b> by ${escapeHtml(reviewer)} at ${stamp} UTC`
-  return editMessageText(chatId, messageId, originalText + banner, 'HTML')
+    ? `\n\n━━━━━━━━━━━━━━━\n✅ <b>APPROVED</b>\nby ${escapeHtml(reviewer)} at ${stamp} UTC`
+    : `\n\n━━━━━━━━━━━━━━━\n❌ <b>REJECTED</b>\nby ${escapeHtml(reviewer)} at ${stamp} UTC`
+  // 1) Edit the original message: prepend status badge + remove buttons
+  const headerText = decision === 'APPROVED' ? '✅ <b>APPROVED</b>\n\n' : '❌ <b>REJECTED</b>\n\n'
+  const newText = headerText + originalText + banner
+  const editRes = await editMessageText(chatId, messageId, newText, { clearKeyboard: true })
+
+  // 2) Also reply in-thread with a short confirmation, so the action shows
+  //    up as a fresh chronological entry and can't be missed.
+  const replyText = decision === 'APPROVED'
+    ? `✅ Approved by ${escapeHtml(reviewer)}`
+    : `❌ Rejected by ${escapeHtml(reviewer)}`
+  await call('sendMessage', {
+    chat_id: chatId,
+    text: replyText,
+    reply_to_message_id: messageId,
+    parse_mode: 'HTML',
+    allow_sending_without_reply: true,
+    disable_notification: true,
+  }).catch(() => {})
+
+  return editRes
 }
 
 // ─────────────────────────────────────────────
