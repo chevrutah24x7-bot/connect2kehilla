@@ -252,6 +252,7 @@ model User {
   leads         Lead[]
   broadcasts    BroadcastRecipient[]
   subscriptions Subscription[]
+  torahClassSubscriptions TorahClassSubscription[]
 
   @@index([phoneHash])
   @@index([phone])
@@ -405,6 +406,68 @@ model StoreSpecial {
   @@index([area])
   @@index([expiresAt])
   @@index([scrapedAt])
+}
+
+// ============================================
+// УРОКИ ТОРЫ (Torah Classes / Shiurim)
+// ============================================
+model TorahClass {
+  id               String   @id @default(cuid())
+  rabbiName        String                          // "Rabbi Mendel Shemtov"
+  synagogueName    String                          // "Beis Menachem"
+  address          String                          // "770 Eastern Pkwy, Brooklyn"
+  zipCode          String
+  area             String?                         // resolved via getAreaByZip()
+  daysOfWeek       Int[]                           // 0=Sun … 6=Sat (e.g. [1,3,5] = Mon/Wed/Fri)
+  startTime        String                          // "20:00" — 24h HH:MM, local time (America/New_York)
+  audience         TorahAudience
+  language         String                          // "yiddish" | "hebrew" | "english" | "russian" | free-form
+  topic            String?                         // optional, e.g. "Gemara Bava Metzia"
+  contactEmail     String?                         // admin-only — for monthly verification
+
+  submittedByPhone String?                         // submitter phone (for moderation / abuse)
+  approvalStatus   ApprovalStatus @default(PENDING)
+  reviewedBy       String?
+  reviewedAt       DateTime?
+  rejectionReason  String?
+
+  lastVerifiedAt   DateTime?                       // monthly verification email response timestamp
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Telegram moderation tracking — set by sendTorahApprovalMessage(), used
+  // by webhook to edit the original message after Approve/Reject.
+  telegramMessageId Int?
+
+  subscriptions    TorahClassSubscription[]
+
+  @@index([audience])
+  @@index([zipCode])
+  @@index([area])
+  @@index([approvalStatus])
+  @@index([isActive])
+}
+
+enum TorahAudience {
+  MEN
+  WOMEN
+  TEENS
+}
+
+model TorahClassSubscription {
+  id              String     @id @default(cuid())
+  userId          String
+  user            User       @relation(fields: [userId], references: [id])
+  classId         String
+  class           TorahClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  isActive        Boolean    @default(true)
+  createdAt       DateTime   @default(now())
+  lastReminderAt  DateTime?                        // dedup — prevent double-sending the same lesson reminder
+
+  @@unique([userId, classId])
+  @@index([classId])
+  @@index([isActive])
 }
 
 // ============================================

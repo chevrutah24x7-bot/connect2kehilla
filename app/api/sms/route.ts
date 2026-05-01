@@ -34,6 +34,7 @@ import {
   formatMazelTovList,
   formatMazelTovInstructions,
 } from '@/lib/mazel-tov'
+import { dispatchTorahMessage, isTorahTrigger } from '@/lib/torah-class'
 import { isShabbatNow } from '@/lib/is-shabbat'
 import prisma from '@/lib/db'
 
@@ -54,6 +55,7 @@ const HELP_MESSAGE_BY_KEY: Record<HelpKey, string> = {
   charity_help:  MESSAGES.CHARITY_HELP,
   subscribe_help: MESSAGES.SUBSCRIBE_HELP,
   zip_help:      MESSAGES.ZIP_HELP,
+  torah_help:    MESSAGES.TORAH_HELP,
 }
 
 // ============================================
@@ -225,6 +227,28 @@ export async function POST(request: NextRequest) {
         data: { userId: user.id, rawMessage: body, parsedCategory: helpKey, parsedIntent: 'HELP', responseText, processedAt: new Date() }
       })
       return createTwiMLResponse(responseText)
+    }
+
+    // ── Torah Classes — wizard, list, subscribe to per-class reminders ──
+    // Runs BEFORE detectSubIntent so "SUB 1" after a torah list goes to the
+    // class subscription handler, not the topic-1 (mazel_tov) handler.
+    // Returns null when there is no active torah context, in which case the
+    // generic SUB handler still gets a chance.
+    const torahResult = await dispatchTorahMessage(user.id, from, body)
+    if (torahResult) {
+      // Persist the marker (or plain log) for state continuation
+      const rawForLog = torahResult.rawMessageMarker ?? body
+      await prisma.query.create({
+        data: {
+          userId: user.id,
+          rawMessage: rawForLog,
+          parsedCategory: 'torah_class',
+          parsedIntent: 'INFO',
+          responseText: torahResult.reply,
+          processedAt: new Date(),
+        }
+      })
+      return createTwiMLResponse(torahResult.reply + (isFirstContact ? FIRST_CONTACT_TIP : ''))
     }
 
     // ── Subscriptions: SUB / SUBSCRIBE / UNSUB / MY SUBS / SUB <topic> [zip] ──

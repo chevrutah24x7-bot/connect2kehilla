@@ -26,6 +26,7 @@ export type HelpKey =
   | 'charity_help'
   | 'subscribe_help'
   | 'zip_help'
+  | 'torah_help'
 
 // Canonical category → aliases recognised in input.
 // Keep aliases narrow to avoid false positives with SEARCH queries.
@@ -42,6 +43,7 @@ const CATEGORY_ALIASES: Array<{ key: HelpKey; aliases: string[] }> = [
   { key: 'charity_help', aliases: ['charity', 'tzedaka', 'tzedakah', 'donate', 'donation'] },
   { key: 'subscribe_help', aliases: ['subscribe', 'sub', 'subs', 'subscription', 'subscriptions', 'alerts', 'notifications'] },
   { key: 'zip_help', aliases: ['zip', 'zipcode', 'zip code'] },
+  { key: 'torah_help', aliases: ['torah', 'shiur', 'shiurim', 'torah class', 'torah classes', 'class'] },
 ]
 
 // Build a map: alias → key

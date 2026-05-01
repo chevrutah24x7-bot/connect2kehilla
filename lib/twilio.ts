@@ -390,6 +390,21 @@ or: UNSUB <topic>
 STOP ALL:
 Text UNSUBSCRIBE`,
 
+  TORAH_HELP: `📖 TORAH CLASSES — daily shiurim by area
+
+Reply TORAH to see the menu:
+  1 — for Men + ZIP
+  2 — for Women + ZIP
+  3 — for Bochurim (Teens) + ZIP
+  4 — Add a new class
+
+After viewing a list:
+  SUB <number>   — get 1-hour-before reminder
+  STOP <number>  — stop reminders
+
+Adding a class is a 9-step form.
+New classes go through admin review.`,
+
   ZIP_HELP: `For better results, add your ZIP code
 or neighborhood name.
 
@@ -451,6 +466,7 @@ export async function getMenuMessage(): Promise<string> {
     'GMACH     - free loan gemachs',
     'SHIDDUCH  - singles & matchmaking',
     'CHARITY   - tzedaka & donations',
+    'TORAH     - Torah classes (shiurim)',
     'SUBSCRIBE - get SMS alerts (try SUBSCRIBE ?)',
     '',
     `${count} businesses | connect2kehilla.com`,

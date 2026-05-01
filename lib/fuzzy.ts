@@ -49,6 +49,18 @@ const CATEGORY_ALIASES: Record<string, string> = {
   'rabbinical court': 'beis_din', 'rabbinic court': 'beis_din',
   'jewish court': 'beis_din', 'בית דין': 'beis_din', 'בעצ דין': 'beis_din',
 
+  // Torah class / Shiur — daily lessons by neighborhood
+  'torah class': 'torah_class', 'torah classes': 'torah_class',
+  'torah lesson': 'torah_class', 'torah lessons': 'torah_class',
+  'shiur': 'torah_class', 'shiurim': 'torah_class', 'shiurei': 'torah_class',
+  'shiyur': 'torah_class', 'shir': 'torah_class',
+  'class': 'torah_class', 'classes': 'torah_class',
+  'lesson': 'torah_class', 'lessons': 'torah_class',
+  'urok': 'torah_class', 'урок': 'torah_class', 'уроки': 'torah_class',
+  'класс торы': 'torah_class', 'урок торы': 'torah_class',
+  'שיעור': 'torah_class', 'שיעורים': 'torah_class',
+  'דף יומי': 'torah_class', 'daf yomi': 'torah_class',
+
   // Hashgacha / Kashrus certifications
   'ou': 'cert:OU', 'orthodox union': 'cert:OU',
   'ok': 'cert:OK', 'ok kosher': 'cert:OK',

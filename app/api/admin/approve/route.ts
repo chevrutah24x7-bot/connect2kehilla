@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   if (!type || !id || !action) {
     return NextResponse.json({ error: 'Missing required fields: type, id, action' }, { status: 400 })
   }
-  if (!['business', 'charity', 'announcement'].includes(type)) {
+  if (!['business', 'charity', 'announcement', 'torah_class'].includes(type)) {
     return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
   }
   if (!['approve', 'reject'].includes(action)) {
@@ -57,6 +57,31 @@ export async function POST(request: NextRequest) {
         where: { id },
         data: updateData,
       })
+      return NextResponse.json({ ok: true, id: updated.id, approvalStatus: updated.approvalStatus })
+    } else if (type === 'torah_class') {
+      const updated = await prisma.torahClass.update({
+        where: { id },
+        data: updateData,
+      })
+      // Notify submitter via SMS — best-effort (don't break the API response)
+      if (updated.submittedByPhone) {
+        const { sendSMS } = await import('@/lib/twilio')
+        const text = action === 'approve'
+          ? `✅ Connect2Kehilla:\nYour Torah class submission for ${updated.rabbiName} at ${updated.synagogueName} has been approved! It's now visible in search results.\n\nReply MENU for options, STOP to opt out.`
+          : `Connect2Kehilla:\nYour Torah class submission was not approved at this time.${reason ? ` Reason: ${reason}` : ''} You can resubmit by texting TORAH and choosing option 4.\n\nReply MENU for options, STOP to opt out.`
+        sendSMS(updated.submittedByPhone, text).catch((e: any) => console.error('SMS notify failed:', e?.message))
+      }
+      // Edit Telegram message if it was posted there
+      if (updated.telegramMessageId && process.env.TELEGRAM_ADMIN_CHAT_ID) {
+        const { markMessageDecided, formatTorahApprovalMessage } = await import('@/lib/telegram')
+        markMessageDecided(
+          process.env.TELEGRAM_ADMIN_CHAT_ID,
+          updated.telegramMessageId,
+          formatTorahApprovalMessage(updated),
+          newStatus as 'APPROVED' | 'REJECTED',
+          'admin (web)',
+        ).catch((e: any) => console.error('Telegram edit failed:', e?.message))
+      }
       return NextResponse.json({ ok: true, id: updated.id, approvalStatus: updated.approvalStatus })
     } else {
       // announcement (mazel tov / simcha)
