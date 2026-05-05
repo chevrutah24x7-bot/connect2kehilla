@@ -472,7 +472,7 @@ export async function POST(request: NextRequest) {
       })
       if (recentSpecials) {
         // Reconstruct the same store list that was shown
-        const storeList = getSpecialsStoreList(recentSpecials.parsedArea)
+        const storeList = getSpecialsStoreList(recentSpecials.parsedArea, recentSpecials.parsedZip)
         const store = getStoreByIndex(num - 1, storeList)
         if (store) {
           const specials = await fetchStoreSpecials(store)
@@ -491,6 +491,27 @@ export async function POST(request: NextRequest) {
           return createTwiMLResponse(responseText)
         }
       }
+    }
+
+    // ── Direct store specials: "Chestnut 11205", "Hatzlacha specials", etc. ──
+    // Users often ask for a store by name instead of first requesting the SPECIALS menu.
+    const directStore = findDirectSpecialsStore(body)
+    if (directStore) {
+      const specials = await fetchStoreSpecials(directStore)
+      const responseText = formatSpecialsForSMS(directStore, specials)
+      await prisma.query.create({
+        data: {
+          userId: user.id,
+          rawMessage: `__SPECIALS_DETAIL__${directStore.id}__${body}`,
+          parsedCategory: 'specials',
+          parsedZip: body.match(/\b\d{5}\b/)?.[0],
+          parsedArea: directStore.area,
+          parsedIntent: 'SEARCH',
+          responseText,
+          processedAt: new Date(),
+        }
+      })
+      return createTwiMLResponse(responseText)
     }
 
     // ── Jewish calendar commands: SFIRA / CANDLE / ROSH CHODESH / FAST / BIRKAT LEVANA / ZMAN menu ──
@@ -609,6 +630,18 @@ export async function POST(request: NextRequest) {
     const parsed = fastParsed
       ? { ...fastParsed, city: null, needsMoreInfo: false, missingFields: [] }
       : await timed('OpenAI parseQuery', () => parseQuery(body))
+
+    // Normalize "specials 11205" / "deals Williamsburg" when a parser classifies
+    // it as generic search. Specials have a dedicated store-list flow.
+    if (
+      (parsed.intent === 'search' || parsed.intent === 'unknown') &&
+      parsed.category &&
+      ['specials', 'special', 'deals', 'deal', 'sales', 'sale'].includes(parsed.category.toLowerCase())
+    ) {
+      parsed.intent = 'specials'
+      parsed.category = 'specials'
+    }
+
     console.log(fastParsed ? '⚡ Fast-parsed:' : '🤖 AI-parsed:', parsed)
 
     // Обрабатываем по интенту
@@ -636,7 +669,7 @@ export async function POST(request: NextRequest) {
       case 'specials': {
         // Filter stores by area or ZIP if provided
         const area = parsed.area || (parsed.zipCode ? getAreaByZip(parsed.zipCode) : null)
-        const storeList = getSpecialsStoreList(area)
+        const storeList = getSpecialsStoreList(area, parsed.zipCode)
         const areaLabel = area || undefined
         responseText = formatStoreListForSMS(storeList, areaLabel)
         // Mark this query so we recognize number replies as store selections
@@ -949,12 +982,55 @@ async function handleSearchInner(
 // ============================================
 // Get store list filtered by area (or all stores)
 // ============================================
-function getSpecialsStoreList(area: string | null | undefined): Store[] {
+const DB_SPECIALS_STORE_IDS = new Set([
+  'landaus', 'paperific_cia', 'paperific_bp',
+])
+
+function hasPriceSource(store: Store): boolean {
+  return Boolean(store.apiBase || store.scrapeUrl || DB_SPECIALS_STORE_IDS.has(store.id))
+}
+
+function normalizeStoreLookup(input: string): string {
+  return input.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+function findDirectSpecialsStore(input: string): Store | null {
+  const normalized = normalizeStoreLookup(input)
+  if (!normalized) return null
+
+  const aliases: Record<string, string[]> = {
+    chestnut: ['chestnut', 'chestnut supermarket'],
+    hatzlacha: ['hatzlacha', 'hatzlacha kosher'],
+    foodoo: ['foodoo', 'foodoo kosher'],
+    satmar_bp: ['satmar meats', 'satmar meat', 'satmar bp', 'satmar boro park'],
+    satmar_wb: ['satmar williamsburg', 'satmar meats williamsburg'],
+    mehadrin: ['mehadrin', 'mehadrin dairy'],
+    gottlieb: ['gottlieb', 'gottliebs', "gottlieb's", 'gottliebs restaurant'],
+    southside: ['southside', 'southside kosher'],
+  }
+
+  const zip = input.match(/\b\d{5}\b/)?.[0]
+  const candidates = getAllStores().filter((store) => !zip || store.zips.includes(zip) || normalizeStoreLookup(store.name).includes(normalized))
+
+  for (const store of candidates) {
+    const storeAliases = [store.id, store.name, ...(aliases[store.id] || [])].map(normalizeStoreLookup)
+    if (storeAliases.some((alias) => alias && normalized.includes(alias))) {
+      return store
+    }
+  }
+  return null
+}
+
+function getSpecialsStoreList(area: string | null | undefined, zip?: string | null): Store[] {
+  if (zip) {
+    const byZip = getStoresByZip(zip).filter(hasPriceSource)
+    if (byZip.length > 0) return byZip
+  }
   if (area) {
-    const filtered = getStoresByArea(area)
+    const filtered = getStoresByArea(area).filter(hasPriceSource)
     if (filtered.length > 0) return filtered
   }
-  return getAllStores()
+  return getAllStores().filter(hasPriceSource)
 }
 
 // ============================================

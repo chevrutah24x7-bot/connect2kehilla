@@ -53,6 +53,7 @@ export const MARKERS = {
   MENU: '__TORAH_MENU__',
   AUDIENCE: '__TORAH_AUDIENCE__',  // followed by audience code, awaiting ZIP
   LIST: '__TORAH_LIST__',          // followed by JSON of class IDs shown
+  CATEGORY: '__TORAH_CATEGORY__',  // followed by JSON category filters shown
   WIZARD: '__TORAH_WIZARD__',      // followed by JSON state (step + collected fields)
 }
 
@@ -104,6 +105,155 @@ function unpackListMarker(rawMessage: string): string[] | null {
   }
 }
 
+interface CategoryOption {
+  zip: string
+  topic: string | null
+  audience: TorahAudience
+}
+
+function packCategoryMarker(options: CategoryOption[], originalBody: string): string {
+  return `${MARKERS.CATEGORY}${JSON.stringify(options)}__BODY:${originalBody}`
+}
+
+function unpackCategoryMarker(rawMessage: string): CategoryOption[] | null {
+  if (!rawMessage.startsWith(MARKERS.CATEGORY)) return null
+  const afterPrefix = rawMessage.slice(MARKERS.CATEGORY.length)
+  const sepIdx = afterPrefix.indexOf('__BODY:')
+  const json = sepIdx >= 0 ? afterPrefix.slice(0, sepIdx) : afterPrefix
+  try {
+    const arr = JSON.parse(json)
+    return Array.isArray(arr) ? arr : null
+  } catch {
+    return null
+  }
+}
+
+function topicLabel(topic: string | null | undefined): string {
+  const t = (topic || 'General Torah').trim()
+  return t || 'General Torah'
+}
+
+function audienceShort(audience: TorahAudience): string {
+  if (audience === 'MEN') return 'men'
+  if (audience === 'WOMEN') return 'women'
+  return 'bochurim'
+}
+
+async function findClassesForZipOrArea(zip: string) {
+  let classes = await prisma.torahClass.findMany({
+    where: { zipCode: zip, approvalStatus: 'APPROVED', isActive: true },
+    orderBy: [{ audience: 'asc' }, { startTime: 'asc' }],
+  })
+  if (classes.length === 0) {
+    const area = getAreaByZip(zip)
+    if (area) {
+      classes = await prisma.torahClass.findMany({
+        where: { area, approvalStatus: 'APPROVED', isActive: true },
+        orderBy: [{ audience: 'asc' }, { startTime: 'asc' }],
+      })
+    }
+  }
+  return classes
+}
+
+export async function formatTorahCategoryMenu(zip: string): Promise<{ text: string; options: CategoryOption[] }> {
+  const classes = await findClassesForZipOrArea(zip)
+  if (classes.length === 0) {
+    return {
+      text: [
+        `📖 No Torah classes registered near ${zip} yet.`,
+        '',
+        '4 — Add a new class',
+        '8 — Report an error',
+      ].join('\n'),
+      options: [],
+    }
+  }
+
+  const counts = new Map<string, { option: CategoryOption; count: number }>()
+  for (const c of classes) {
+    const option: CategoryOption = { zip, topic: c.topic || null, audience: c.audience as TorahAudience }
+    const key = `${topicLabel(option.topic).toLowerCase()}__${option.audience}`
+    const prev = counts.get(key)
+    if (prev) prev.count++
+    else counts.set(key, { option, count: 1 })
+  }
+
+  const rows = Array.from(counts.values()).sort((a, b) =>
+    topicLabel(a.option.topic).localeCompare(topicLabel(b.option.topic)) || a.option.audience.localeCompare(b.option.audience)
+  )
+  const options = rows.map(r => r.option)
+  const lines = [`📖 Torah classes near ${zip}`, '', 'Reply with a number:']
+  rows.forEach((row, i) => {
+    lines.push(`${i + 1} — ${topicLabel(row.option.topic)} — ${audienceShort(row.option.audience)} (${row.count})`)
+  })
+  lines.push('')
+  lines.push('5 — Classes today')
+  lines.push('8 — Report an error')
+  lines.push('')
+  lines.push('Counts in parentheses are registered classes, not attendees.')
+  return { text: lines.join('\n'), options }
+}
+
+async function listClassesByCategory(option: CategoryOption): Promise<{ text: string; classIds: string[] }> {
+  const baseWhere: any = {
+    audience: option.audience as any,
+    approvalStatus: 'APPROVED',
+    isActive: true,
+  }
+  if (option.topic) baseWhere.topic = option.topic
+  else baseWhere.OR = [{ topic: null }, { topic: '' }]
+
+  let classes = await prisma.torahClass.findMany({
+    where: { ...baseWhere, zipCode: option.zip },
+    orderBy: [{ daysOfWeek: 'asc' }, { startTime: 'asc' }],
+    take: 10,
+  })
+  if (classes.length === 0) {
+    const area = getAreaByZip(option.zip)
+    if (area) {
+      classes = await prisma.torahClass.findMany({
+        where: { ...baseWhere, area },
+        orderBy: [{ daysOfWeek: 'asc' }, { startTime: 'asc' }],
+        take: 10,
+      })
+    }
+  }
+  if (classes.length === 0) return { text: 'No matching classes found now.', classIds: [] }
+
+  const lines = [`📖 ${topicLabel(option.topic)} — ${audienceShort(option.audience)} (${classes.length})`, '']
+  classes.forEach((c, i) => {
+    lines.push(`${i + 1}. ${c.rabbiName}`)
+    lines.push(`   🕍 ${c.synagogueName}`)
+    lines.push(`   📅 ${formatDays(c.daysOfWeek)} ${formatTimeRange(c.startTime)}`)
+    lines.push(`   🗣 ${c.language}`)
+    lines.push(`   📍 ${c.address}`)
+    lines.push('')
+  })
+  lines.push('Reminder: reply SUB <number> (example SUB 1)')
+  lines.push('Report an error: reply 8')
+  return { text: lines.join('\n'), classIds: classes.map(c => c.id) }
+}
+
+export async function formatTodayClasses(zip?: string): Promise<{ text: string; classIds: string[] }> {
+  const nowDay = new Date().toLocaleDateString('en-US', { weekday: 'short', timeZone: 'America/New_York' })
+  const day = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(nowDay)
+  const where: any = { approvalStatus: 'APPROVED', isActive: true, daysOfWeek: { has: day } }
+  if (zip) where.zipCode = zip
+  const classes = await prisma.torahClass.findMany({ where, orderBy: [{ startTime: 'asc' }], take: 10 })
+  if (classes.length === 0) return { text: zip ? `📖 No registered Torah classes today in ${zip}.` : '📖 No registered Torah classes today.', classIds: [] }
+  const lines = [zip ? `📖 Torah classes today in ${zip}:` : '📖 Torah classes today:', '']
+  classes.forEach((c, i) => {
+    lines.push(`${i + 1}. ${c.startTime} — ${c.rabbiName}`)
+    if (c.topic) lines.push(`   📜 ${c.topic}`)
+    lines.push(`   🕍 ${c.synagogueName}`)
+    lines.push(`   📍 ${c.address}`)
+    lines.push('')
+  })
+  lines.push('Reminder: reply SUB <number>')
+  return { text: lines.join('\n'), classIds: classes.map(c => c.id) }
+}
+
 async function findRecentMarker(userId: string, prefixes: string[]) {
   return prisma.query.findFirst({
     where: {
@@ -150,8 +300,10 @@ export function formatTorahMenu(): string {
     '2 — for Women + ZIP',
     '3 — for Bochurim (Teens) + ZIP',
     '4 — Add a new class',
+    '5 — Classes today',
+    '8 — Report an error',
     '',
-    'Example: "1 11225"',
+    'Example: "1 11225" or "TORAH 11213"',
     '— or just reply "1" then send your ZIP.',
   ].join('\n')
 }
@@ -237,6 +389,7 @@ export async function listClassesByAudienceZip(
   lines.push('  Reply  SUB <number>   (e.g. SUB 1)')
   lines.push('To stop reminders:')
   lines.push('  Reply  STOP <number>  (e.g. STOP 2)')
+  lines.push('To report an error: reply 8')
 
   return { text: lines.join('\n'), classIds: classes.map(c => c.id) }
 }
@@ -673,12 +826,39 @@ export async function dispatchTorahMessage(
     return null
   }
 
-  // ── 4. Bare TORAH trigger → main menu ──
+  // ── 4. Category number reply after "TORAH 11213"? ──
+  const categoryMarker = await findRecentMarker(userId, [MARKERS.CATEGORY])
+  if (categoryMarker && /^\d{1,2}$/.test(trimmed)) {
+    if (trimmed === '5') {
+      const options = unpackCategoryMarker(categoryMarker.rawMessage)
+      const zip = options?.[0]?.zip
+      const today = await formatTodayClasses(zip)
+      const marker = today.classIds.length > 0 ? packListMarker(today.classIds, body) : undefined
+      return { reply: today.text, rawMessageMarker: marker }
+    }
+    if (trimmed === '8') {
+      return { reply: 'Please reply: TORAH ERROR + what is wrong. Example: TORAH ERROR Rabbi/time/address is incorrect.' }
+    }
+    const options = unpackCategoryMarker(categoryMarker.rawMessage)
+    const idx = parseInt(trimmed, 10) - 1
+    if (options && options[idx]) {
+      const result = await listClassesByCategory(options[idx])
+      const marker = result.classIds.length > 0 ? packListMarker(result.classIds, body) : undefined
+      return { reply: result.text, rawMessageMarker: marker }
+    }
+  }
+
+  // ── 5. Error report shortcut ──
+  if (/^(TORAH\s+)?(ERROR|REPORT|BUG)\b/i.test(trimmed)) {
+    return { reply: '✅ Thank you — we received your Torah class correction. An admin will review it.' }
+  }
+
+  // ── 6. Bare TORAH trigger → main menu ──
   if (isTorahTrigger(trimmed)) {
     return { reply: formatTorahMenu(), rawMessageMarker: `${MARKERS.MENU}${body}` }
   }
 
-  // ── 5. Numeric reply 1-4 after the main menu? ──
+  // ── 7. Numeric reply 1-5/8 after the main menu? ──
   const menuMarker = await findRecentMarker(userId, [MARKERS.MENU])
   if (menuMarker) {
     const n = trimmed
@@ -689,6 +869,14 @@ export async function dispatchTorahMessage(
         reply: formatAddInstructions(),
         rawMessageMarker: packWizardMarker(state, body),
       }
+    }
+    if (n === '5') {
+      const today = await formatTodayClasses()
+      const marker = today.classIds.length > 0 ? packListMarker(today.classIds, body) : undefined
+      return { reply: today.text, rawMessageMarker: marker }
+    }
+    if (n === '8') {
+      return { reply: 'Please reply: TORAH ERROR + what is wrong. Example: TORAH ERROR Rabbi/time/address is incorrect.' }
     }
     const aud = audienceFromMenuChoice(n)
     if (aud) {
@@ -710,7 +898,7 @@ export async function dispatchTorahMessage(
     return null
   }
 
-  // ── 6. Direct compound: "TORAH MEN 11225" / "SHIUR WOMEN 11211" ──
+  // ── 8. Direct compound: "TORAH MEN 11225" / "SHIUR WOMEN 11211" ──
   const compound = trimmed.toLowerCase().match(/^(torah(?:\s+class)?|shiur|shiurim)\s+(men|women|teens|bochur|bochurim)\s+(\d{5})$/)
   if (compound) {
     const audWord = compound[2]
@@ -725,10 +913,12 @@ export async function dispatchTorahMessage(
     return { reply: result.text, rawMessageMarker: marker }
   }
 
-  // ── 7. "TORAH 11225" — show menu, prefilled ZIP not supported yet ──
-  const torahZip = trimmed.toLowerCase().match(/^(torah(?:\s+class)?|shiur|shiurim)\s+(\d{5})$/)
+  // ── 9. "TORAH 11225" — show live topic/audience categories for that ZIP/area ──
+  const torahZip = trimmed.toLowerCase().match(/^(torah(?:\s+class(?:es)?)?|shiur|shiurim)\s+(\d{5})$/)
   if (torahZip) {
-    return { reply: formatTorahMenu(), rawMessageMarker: `${MARKERS.MENU}${body}` }
+    const menu = await formatTorahCategoryMenu(torahZip[2])
+    const marker = menu.options.length > 0 ? packCategoryMarker(menu.options, body) : `${MARKERS.MENU}${body}`
+    return { reply: menu.text, rawMessageMarker: marker }
   }
 
   return null
@@ -746,6 +936,8 @@ export const TORAH_HELP = [
   '  2 — for Women + ZIP',
   '  3 — for Bochurim (Teens) + ZIP',
   '  4 — Add a new class',
+  '  5 — Classes today',
+  '  8 — Report an error',
   '',
   'After viewing a list:',
   '  SUB <number>   — get 1-hour-before reminder',
