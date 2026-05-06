@@ -153,38 +153,37 @@ Msg & data rates may apply.`,
   // Feature menu — prefer getMenuMessage() which injects live business count.
   // This static fallback is used only if the DB lookup fails.
   MENU: `Connect2Kehilla MENU
-Text (888) 516-3399
 
-HOW TO USE
-Text: COMMAND + ZIP / neighborhood
+Use: COMMAND + ZIP/area
 Example: MINYAN 11213
-For details: COMMAND ?
+Help: COMMAND ?
 Example: JOBS ?
 
-🕍 SYNAGOGUES / JEWISH LIFE
-SHUL 11213      - synagogues near ZIP
-MINYAN 11213    - minyan times
-ZMANIM 11213    - zmanim & calendar
-LECHAIM 11213   - l'chaim events
-SIMCHA 11213    - mazel tovs
+SYNAGOGUES / JEWISH LIFE
+SHUL 11213
+MINYAN 11213
+ZMANIM 11213
+LECHAIM 11213
+SIMCHA 11213
 
-🛒 LOCAL PRACTICAL
-SPECIALS CH     - grocery deals
-JOBS 11213      - work / hiring
-GMACH 11213     - free loan gemachs
-FREE FOOD       - free food giveaways
-CLASSIFIEDS     - local classifieds
+LOCAL PRACTICAL
+SPECIALS CH
+JOBS 11213
+GMACH 11213
+FREE FOOD
+CLASSIFIEDS
 
-🤝 HELP / CHARITY
-CHARITY 11213   - ask for help / tzedaka
-ADD CHARITY     - list nonprofit
+HELP / CHARITY
+CHARITY 11213
+ADD CHARITY
 
-📰 NEWS
-NEWS            - all NY Jewish news
-NEWS 11213      - ZIP/area news only
-NEWS WORLD      - world Jewish news
+NEWS
+NEWS - all NY Jewish news
+NEWS 11213 - ZIP/area only
+NEWS WORLD - world Jewish news
 
-17,000+ businesses | connect2kehilla.com`,
+17,000+ businesses
+connect2kehilla.com`,
 
   STOP: `You have been unsubscribed from Connect2Kehilla. 
 You will no longer receive messages.
@@ -482,36 +481,36 @@ export async function getMenuMessage(): Promise<string> {
   const menu = [
     'Connect2Kehilla MENU',
     '',
-    'HOW TO USE',
-    'Text: COMMAND + ZIP / neighborhood',
+    'Use: COMMAND + ZIP/area',
     'Example: MINYAN 11213',
-    'For details: COMMAND ?',
+    'Help: COMMAND ?',
     'Example: JOBS ?',
     '',
-    '🕍 SYNAGOGUES / JEWISH LIFE',
-    'SHUL 11213      - synagogues near ZIP',
-    'MINYAN 11213    - minyan times',
-    'ZMANIM 11213    - zmanim & calendar',
-    "LECHAIM 11213   - l'chaim events",
-    'SIMCHA 11213    - mazel tovs',
+    'SYNAGOGUES / JEWISH LIFE',
+    'SHUL 11213',
+    'MINYAN 11213',
+    'ZMANIM 11213',
+    'LECHAIM 11213',
+    'SIMCHA 11213',
     '',
-    '🛒 LOCAL PRACTICAL',
-    'SPECIALS CH     - grocery deals',
-    'JOBS 11213      - work / hiring',
-    'GMACH 11213     - free loan gemachs',
-    'FREE FOOD       - free food giveaways',
-    'CLASSIFIEDS     - local classifieds',
+    'LOCAL PRACTICAL',
+    'SPECIALS CH',
+    'JOBS 11213',
+    'GMACH 11213',
+    'FREE FOOD',
+    'CLASSIFIEDS',
     '',
-    '🤝 HELP / CHARITY',
-    'CHARITY 11213   - ask for help / tzedaka',
-    'ADD CHARITY     - list nonprofit',
+    'HELP / CHARITY',
+    'CHARITY 11213',
+    'ADD CHARITY',
     '',
-    '📰 NEWS',
-    'NEWS            - all NY Jewish news',
-    'NEWS 11213      - ZIP/area news only',
-    'NEWS WORLD      - world Jewish news',
+    'NEWS',
+    'NEWS - all NY Jewish news',
+    'NEWS 11213 - ZIP/area only',
+    'NEWS WORLD - world Jewish news',
     '',
-    `${count} businesses | connect2kehilla.com`,
+    `${count} businesses`,
+    'connect2kehilla.com',
   ].join('\n')
 
   _menuCache = { value: menu, expiresAt: Date.now() + MENU_TTL_MS }
