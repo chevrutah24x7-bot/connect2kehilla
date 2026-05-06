@@ -155,19 +155,34 @@ Msg & data rates may apply.`,
   MENU: `Connect2Kehilla MENU
 Text (888) 516-3399
 
-SEARCH   - find any business
-SIMCHA   - mazel tovs & engagements
-LECHAIM  - l'chaim events
-SPECIALS - grocery store deals
-JOBS     - find or post a job
-MINYAN   - minyan times
-ZMANIM   - zmanim & Jewish calendar
-GMACH    - free loan gemachs
-SHIDDUCH - singles & matchmaking
-CHARITY  - tzedaka & donations
-NEWS     - local Jewish news
+HOW TO USE
+Text: COMMAND + ZIP / neighborhood
+Example: MINYAN 11213
+For details: COMMAND ?
+Example: JOBS ?
 
-TIP: Add ? for help (Example: JOBS ?)
+🕍 SYNAGOGUES / JEWISH LIFE
+SHUL 11213      - synagogues near ZIP
+MINYAN 11213    - minyan times
+ZMANIM 11213    - zmanim & calendar
+LECHAIM 11213   - l'chaim events
+SIMCHA 11213    - mazel tovs
+
+🛒 LOCAL PRACTICAL
+SPECIALS CH     - grocery deals
+JOBS 11213      - work / hiring
+GMACH 11213     - free loan gemachs
+FREE FOOD       - coming soon
+CLASSIFIEDS     - local classifieds
+
+🤝 HELP / CHARITY
+CHARITY 11213   - ask for help / tzedaka
+ADD CHARITY     - list nonprofit
+
+📰 NEWS
+NEWS CH         - local NY Jewish news
+NEWS WORLD      - world Jewish news
+
 17,000+ businesses | connect2kehilla.com`,
 
   STOP: `You have been unsubscribed from Connect2Kehilla. 
@@ -353,22 +368,27 @@ Or text SHIDDUCH for options:
 
 All information is kept private.`,
 
-  NEWS_HELP: `NEWS - Local Jewish News
+  NEWS_HELP: `NEWS - Jewish News
 
-GET NEWS:
-NEWS 11205 - Williamsburg
-NEWS BP - Boro Park
+LOCAL NY NEWS:
 NEWS CH - Crown Heights
-NEWS ISRAEL
+NEWS BP - Boro Park
+NEWS 11205 - Williamsburg
+NEWS FLATBUSH
+
+WORLD / ISRAEL:
 NEWS WORLD
+NEWS ISRAEL
 
 SUBSCRIBE:
-NEWS 11205 SUB
+NEWS CH SUB
 NEWS BP SUB
+NEWS WORLD SUB
 
 STOP:
-NEWS 11205 STOP
-NEWS ALL STOP`,
+NEWS CH STOP
+NEWS WORLD STOP
+NEWS ALL STOP`, 
 
   CHARITY_HELP: `CHARITY - Tzedaka & Donations
 
@@ -393,6 +413,8 @@ AVAILABLE TOPICS:
 • GMACH - free loan offers (by ZIP)
 • JOBS - job postings (by ZIP)
 • CHARITY - tzedaka requests (by ZIP)
+• NEWS - local Jewish news
+• NEWS WORLD - world Jewish news
 • SFIRA - daily Omer count
 • ROSH CHODESH - monthly reminder
 • BIRKAT LEVANA - monthly reminder
@@ -457,25 +479,33 @@ export async function getMenuMessage(): Promise<string> {
   const menu = [
     'Connect2Kehilla MENU',
     '',
-    'HOW TO USE:',
-    'Text COMMAND + your ZIP',
-    'Example: plumber 11225',
-    'ZIP = 5 digits on your mail',
+    'HOW TO USE',
+    'Text: COMMAND + ZIP / neighborhood',
+    'Example: MINYAN 11213',
+    'For details: COMMAND ?',
+    'Example: JOBS ?',
     '',
-    'COMMANDS (add ? for details,',
-    'e.g. SIMCHA ? or JOBS ?):',
-    'SEARCH    - find any business',
-    'SIMCHA    - mazel tovs & engagements',
-    "LECHAIM   - l'chaim events",
-    'SPECIALS  - grocery store deals',
-    'JOBS      - find or post a job',
-    'MINYAN    - minyan times',
-    'ZMANIM    - zmanim & Jewish calendar',
-    'GMACH     - free loan gemachs',
-    'SHIDDUCH  - singles & matchmaking',
-    'CHARITY   - tzedaka & donations',
-    'NEWS      - local Jewish news',
-    'SUBSCRIBE - get SMS alerts (try SUBSCRIBE ?)',
+    '🕍 SYNAGOGUES / JEWISH LIFE',
+    'SHUL 11213      - synagogues near ZIP',
+    'MINYAN 11213    - minyan times',
+    'ZMANIM 11213    - zmanim & calendar',
+    "LECHAIM 11213   - l'chaim events",
+    'SIMCHA 11213    - mazel tovs',
+    '',
+    '🛒 LOCAL PRACTICAL',
+    'SPECIALS CH     - grocery deals',
+    'JOBS 11213      - work / hiring',
+    'GMACH 11213     - free loan gemachs',
+    'FREE FOOD       - coming soon',
+    'CLASSIFIEDS     - local classifieds',
+    '',
+    '🤝 HELP / CHARITY',
+    'CHARITY 11213   - ask for help / tzedaka',
+    'ADD CHARITY     - list nonprofit',
+    '',
+    '📰 NEWS',
+    'NEWS CH         - local NY Jewish news',
+    'NEWS WORLD      - world Jewish news',
     '',
     `${count} businesses | connect2kehilla.com`,
   ].join('\n')
