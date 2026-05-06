@@ -50,7 +50,7 @@ export type TelegramNewsItem = {
   media?: TelegramNewsMedia[] | null
 }
 
-function truncate(input: string, max = 180): string {
+function truncate(input: string, max = 120): string {
   const oneLine = input.replace(/\s+/g, ' ').trim()
   return oneLine.length <= max ? oneLine : oneLine.slice(0, max - 1).trimEnd() + '…'
 }
@@ -150,17 +150,20 @@ export function validateTelegramNewsItem(item: TelegramNewsItem): string[] {
 export function formatNewsList(category: string, items: Item[], options?: { zip?: string | null }): string {
   const label = categoryLabel(category)
   if (items.length === 0) {
-    return `📰 ${label} News\n\nNo approved recent items yet.\n\nTry NEWS WORLD, NEWS ISRAEL, NEWS BK, or reply NEWS for the menu.`
+    return `${label} News\n\nNo approved recent items yet.\nTry NEWS WORLD, NEWS ISRAEL, NEWS BK.`
   }
-  const lines = [`📰 ${label} News — latest ${items.length}`, '']
-  items.slice(0, 10).forEach((item, i) => {
+  const shown = items.slice(0, 4)
+  const lines = [`${label} News (${shown.length})`, '']
+  shown.forEach((item, i) => {
     const when = item.sourcePublishedAt || item.approvedAt || item.createdAt
-    lines.push(`${i + 1}) ${truncate(item.summary)} Source: ${item.sourceLabel}. ${timeLabel(when)}`)
-    lines.push('')
+    lines.push(`${i + 1}. ${truncate(item.summary, 105)}`)
+    lines.push(`Source: ${item.sourceLabel}, ${timeLabel(when)}`)
+    if (i < shown.length - 1) lines.push('')
   })
   const subTarget = options?.zip || category.toUpperCase().replace(/_/g, ' ')
-  lines.push(`Reply NEWS ${subTarget} SUB to subscribe.`)
-  lines.push('Reply NEWS for menu.')
+  lines.push('')
+  lines.push(`Subscribe: NEWS ${subTarget} SUB`)
+  lines.push('Menu: NEWS ?')
   return lines.join('\n').trim()
 }
 
