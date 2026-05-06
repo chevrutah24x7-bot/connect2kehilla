@@ -172,7 +172,7 @@ SIMCHA 11213    - mazel tovs
 SPECIALS CH     - grocery deals
 JOBS 11213      - work / hiring
 GMACH 11213     - free loan gemachs
-FREE FOOD       - coming soon
+FREE FOOD       - free food giveaways
 CLASSIFIEDS     - local classifieds
 
 🤝 HELP / CHARITY
@@ -496,7 +496,7 @@ export async function getMenuMessage(): Promise<string> {
     'SPECIALS CH     - grocery deals',
     'JOBS 11213      - work / hiring',
     'GMACH 11213     - free loan gemachs',
-    'FREE FOOD       - coming soon',
+    'FREE FOOD       - free food giveaways',
     'CLASSIFIEDS     - local classifieds',
     '',
     '🤝 HELP / CHARITY',
