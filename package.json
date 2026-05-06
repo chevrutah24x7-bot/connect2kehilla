@@ -15,6 +15,7 @@
     "import:collive-short-rent": "tsx scripts/import-collive-short-rent.ts",
     "import:collive-shlichus-jobs": "tsx scripts/import-collive-shlichus-jobs.ts",
     "import:collive-jobs-available": "tsx scripts/import-collive-jobs-available.ts",
+    "import:classified-drafts": "tsx scripts/import-classified-drafts.ts",
     "import:chabadinfo-mazel-tov": "tsx scripts/import-chabadinfo-mazel-tov.ts",
     "scrape:daily": "tsx scripts/daily-scrape.ts",
     "scrape:health": "tsx scripts/health-check.ts",

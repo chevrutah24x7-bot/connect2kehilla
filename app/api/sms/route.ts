@@ -28,6 +28,7 @@ import {
 } from '@/lib/jewish-calendar'
 import { detectSubIntent, handleSubIntent, subscribeHint } from '@/lib/subscriptions'
 import { parseNewsSms, handleNewsSms } from '@/lib/news/service'
+import { formatClassifiedsForSms, listApprovedClassifieds, parseClassifiedsCommand } from '@/lib/classifieds/public'
 import { detectTorahClassIntent, handleTorahClassIntent, handleTorahNumberReply, parseTorahReminderNumber, subscribeToTorahReminder } from '@/lib/torah-classes'
 import {
   parseMazelTovSubmission,
@@ -250,6 +251,17 @@ export async function POST(request: NextRequest) {
         data: { userId: user.id, rawMessage: body, parsedCategory: 'news', parsedZip: 'zip' in newsIntent ? newsIntent.zip || null : null, parsedArea: 'category' in newsIntent && newsIntent.category ? newsIntent.category : null, parsedIntent: 'INFO', responseText, processedAt: new Date() }
       })
       return createTwiMLResponse(responseText)
+    }
+
+    // ── WhatsApp Classifieds: CLASSIFIEDS / FREE / RENTALS / BABYSITTING / CLASSIFIEDS JOBS ──
+    const classifiedsIntent = parseClassifiedsCommand(body)
+    if (classifiedsIntent) {
+      const items = await listApprovedClassifieds({ category: classifiedsIntent.category, query: classifiedsIntent.query, limit: 5 })
+      const responseText = formatClassifiedsForSms(items, classifiedsIntent.category === 'all' ? 'Classifieds' : classifiedsIntent.category.replace(/_/g, ' '))
+      await prisma.query.create({
+        data: { userId: user.id, rawMessage: body, parsedCategory: `classifieds:${classifiedsIntent.category}`, parsedIntent: 'INFO', responseText, processedAt: new Date() }
+      })
+      return createTwiMLResponse(responseText + (isFirstContact ? FIRST_CONTACT_TIP : ''))
     }
 
     // ── Subscriptions: SUB / SUBSCRIBE / UNSUB / MY SUBS / SUB <topic> [zip] ──

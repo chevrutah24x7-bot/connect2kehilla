@@ -251,6 +251,159 @@ model NewsDelivery {
   @@index([sentAt])
 }
 
+
+// ============================================
+// WHATSAPP CLASSIFIEDS PIPELINE (review-mode intake)
+// ============================================
+enum ClassifiedSourceType {
+  whatsapp_group
+  manual
+  import_file
+}
+
+enum ClassifiedStatus {
+  draft
+  pending_review
+  approved
+  rejected
+  duplicate
+  expired
+}
+
+enum ClassifiedDestinationKind {
+  connect2kehilla
+  crown_heights_groups
+  internal_review
+}
+
+enum ClassifiedDestinationStatus {
+  pending_review
+  approved
+  skipped
+  published
+  failed
+}
+
+model ClassifiedSourceGroup {
+  id              String               @id @default(cuid())
+  name            String               @unique
+  sourceType      ClassifiedSourceType @default(whatsapp_group)
+  category        String?
+  locationDefault String?
+  state           String?
+  rules           Json?
+  enabled         Boolean              @default(true)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  items ClassifiedItem[]
+
+  @@index([category])
+  @@index([enabled])
+}
+
+model ClassifiedItem {
+  id                 String                 @id @default(cuid())
+  sourceGroupId      String?
+  sourceGroup        ClassifiedSourceGroup? @relation(fields: [sourceGroupId], references: [id])
+  sourceGroupName    String?
+  sourceExternalId   String?
+  sourceMessageAt    DateTime?
+  importedFrom       String?
+
+  category           String
+  title              String?
+  originalText       String
+  publicText         String? // Connect2Kehilla output: text-only, no public photos
+  contactPhone       String?
+  contactName        String?
+  price              String?
+  area               String?
+  zipCode            String?
+  state              String?
+  language           String?
+
+  contentFingerprint String           @unique
+  status             ClassifiedStatus @default(pending_review)
+  reviewMode         Boolean          @default(true)
+  moderationFlags    String[]         @default([])
+  rejectionReason    String?
+  expiresAt          DateTime?
+  approvedAt         DateTime?
+  approvedBy         String?
+  reviewedAt         DateTime?
+  reviewedBy         String?
+  rawPayload         Json?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  media        ClassifiedMedia[]
+  destinations ClassifiedDestination[]
+  events       ClassifiedEvent[]
+
+  @@unique([sourceGroupId, sourceExternalId])
+  @@index([status, category, createdAt])
+  @@index([sourceGroupName])
+  @@index([area])
+  @@index([expiresAt])
+}
+
+model ClassifiedMedia {
+  id                             String         @id @default(cuid())
+  classifiedItemId               String
+  classifiedItem                 ClassifiedItem @relation(fields: [classifiedItemId], references: [id], onDelete: Cascade)
+  type                           String // image | video | document | link_preview
+  sourceUrl                      String?
+  localPath                      String?
+  fileHash                       String?
+  caption                        String?
+  width                          Int?
+  height                         Int?
+  sizeBytes                      Int?
+  approvedForCrownHeightsGroups  Boolean        @default(false)
+  blockedForConnect2Kehilla      Boolean        @default(true)
+  createdAt                      DateTime       @default(now())
+
+  @@index([classifiedItemId])
+  @@index([type])
+  @@index([approvedForCrownHeightsGroups])
+}
+
+model ClassifiedDestination {
+  id               String                      @id @default(cuid())
+  classifiedItemId String
+  classifiedItem   ClassifiedItem              @relation(fields: [classifiedItemId], references: [id], onDelete: Cascade)
+  kind             ClassifiedDestinationKind
+  status           ClassifiedDestinationStatus @default(pending_review)
+  mediaPolicy      String                      @default("text_only") // text_only | media_after_review
+  destinationKey   String?
+  scheduledFor     DateTime?
+  publishedAt      DateTime?
+  externalId       String?
+  error            String?
+  createdAt        DateTime                    @default(now())
+  updatedAt        DateTime                    @updatedAt
+
+  @@unique([classifiedItemId, kind, destinationKey])
+  @@index([kind, status])
+  @@index([scheduledFor])
+}
+
+model ClassifiedEvent {
+  id               String         @id @default(cuid())
+  classifiedItemId String
+  classifiedItem   ClassifiedItem @relation(fields: [classifiedItemId], references: [id], onDelete: Cascade)
+  type             String
+  note             String?
+  payload          Json?
+  createdAt        DateTime       @default(now())
+
+  @@index([classifiedItemId])
+  @@index([type])
+  @@index([createdAt])
+}
+
+
 // ============================================
 // АНОНСЫ (Mazel Tov / Simcha / Community announcements)
 // ============================================
