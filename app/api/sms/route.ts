@@ -472,7 +472,7 @@ export async function POST(request: NextRequest) {
       })
       if (recentSpecials) {
         // Reconstruct the same store list that was shown
-        const storeList = getSpecialsStoreList(recentSpecials.parsedArea)
+        const storeList = await getSpecialsStoreList(recentSpecials.parsedArea, recentSpecials.parsedZip)
         const store = getStoreByIndex(num - 1, storeList)
         if (store) {
           const specials = await fetchStoreSpecials(store)
@@ -636,7 +636,7 @@ export async function POST(request: NextRequest) {
       case 'specials': {
         // Filter stores by area or ZIP if provided
         const area = parsed.area || (parsed.zipCode ? getAreaByZip(parsed.zipCode) : null)
-        const storeList = getSpecialsStoreList(area)
+        const storeList = await getSpecialsStoreList(area, parsed.zipCode)
         const areaLabel = area || undefined
         responseText = formatStoreListForSMS(storeList, areaLabel)
         // Mark this query so we recognize number replies as store selections
@@ -949,12 +949,33 @@ async function handleSearchInner(
 // ============================================
 // Get store list filtered by area (or all stores)
 // ============================================
-function getSpecialsStoreList(area: string | null | undefined): Store[] {
+const DB_SPECIALS_STORE_IDS = new Set([
+  'landaus', 'paperific_cia', 'paperific_bp',
+])
+
+function hasPriceSource(store: Store): boolean {
+  return Boolean(store.apiBase || store.scrapeUrl || DB_SPECIALS_STORE_IDS.has(store.id))
+}
+
+async function filterStoresWithActiveSpecials(stores: Store[]): Promise<Store[]> {
+  const activeStores: Store[] = []
+  for (const store of stores.filter(hasPriceSource)) {
+    const specials = await fetchStoreSpecials(store)
+    if (specials.length > 0) activeStores.push(store)
+  }
+  return activeStores
+}
+
+async function getSpecialsStoreList(area: string | null | undefined, zip?: string | null): Promise<Store[]> {
+  if (zip) {
+    const byZip = await filterStoresWithActiveSpecials(getStoresByZip(zip))
+    if (byZip.length > 0) return byZip
+  }
   if (area) {
-    const filtered = getStoresByArea(area)
+    const filtered = await filterStoresWithActiveSpecials(getStoresByArea(area))
     if (filtered.length > 0) return filtered
   }
-  return getAllStores()
+  return filterStoresWithActiveSpecials(getAllStores())
 }
 
 // ============================================

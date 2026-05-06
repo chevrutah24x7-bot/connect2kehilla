@@ -280,6 +280,9 @@ export function getStoreById(id: string): Store | null {
 export function formatStoreListForSMS(storeList?: Store[], areaLabel?: string): string {
   const stores = storeList || STORES;
   const title = areaLabel ? `🏷 ${areaLabel} Stores:` : '🏷 Kosher Store Specials:';
+  if (stores.length === 0) {
+    return `${title}\nNo active specials are available right now. Please try again later.`;
+  }
   const lines = stores.map((s, i) => {
     // Show (website only) only for stores with no API and no scrapeUrl at all
     const tag = !s.apiBase && !s.scrapeUrl ? ' (website only)' : '';
@@ -429,9 +432,12 @@ export function formatSpecialsForSMS(store: Store, specials: Special[]): string 
   const infoLine = infoFooterFor(store);
 
   if (specials.length === 0) {
-    const base = (!store.apiBase && store.webUrl)
-      ? `🏷 ${store.name}\nVisit their website for specials:\n${store.webUrl}`
-      : `🏷 ${store.name}\nNo specials available right now.`;
+    const hasPriceSource = Boolean(store.apiBase || store.scrapeUrl);
+    const base = !hasPriceSource
+      ? `🏷 ${store.name}\nLive specials are not connected for this store yet.`
+      : (!store.apiBase && store.webUrl)
+        ? `🏷 ${store.name}\nVisit their website for specials:\n${store.webUrl}`
+        : `🏷 ${store.name}\nNo specials available right now.`;
     return `${base}${infoLine}\n\nReply SPECIALS for store list`;
   }
 

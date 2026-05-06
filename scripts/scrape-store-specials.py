@@ -70,7 +70,8 @@ USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36"
 )
-RENDER_BUDGET_MS = 25000
+RENDER_BUDGET_MS = int(os.environ.get("SCRAPE_RENDER_BUDGET_MS", "25000"))
+RENDER_TIMEOUT_SECONDS = int(os.environ.get("SCRAPE_RENDER_TIMEOUT_SECONDS", "120"))
 
 # ============================================
 # Per-store config.
@@ -233,7 +234,7 @@ def render_page(url: str) -> str:
             url,
         ],
         capture_output=True,
-        timeout=60,
+        timeout=RENDER_TIMEOUT_SECONDS,
     )
     html = result.stdout.decode("utf-8", errors="replace")
     print(f"  -> {len(html):,} bytes", file=sys.stderr)
