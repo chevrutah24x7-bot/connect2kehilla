@@ -11,6 +11,36 @@ type ClassifiedCategory =
   | 'resources_assistance_free_food_free_sale'
   | 'medical_supplies_giveaway'
 
+const ZIP_TO_AREA: Record<string, string> = {
+  '11213': 'Crown Heights',
+  '11216': 'Crown Heights',
+  '11225': 'Crown Heights',
+  '11233': 'Crown Heights',
+  '11238': 'Crown Heights',
+  '11204': 'Boro Park',
+  '11219': 'Boro Park',
+  '11220': 'Boro Park',
+  '11205': 'Williamsburg',
+  '11206': 'Williamsburg',
+  '11211': 'Williamsburg',
+  '11249': 'Williamsburg',
+  '11210': 'Flatbush',
+  '11218': 'Flatbush',
+  '11230': 'Flatbush',
+}
+
+const AREA_ALIASES: Record<string, string> = {
+  ch: 'Crown Heights',
+  'crown heights': 'Crown Heights',
+  bp: 'Boro Park',
+  'boro park': 'Boro Park',
+  williamsburg: 'Williamsburg',
+  wmsbg: 'Williamsburg',
+  flatbush: 'Flatbush',
+  brooklyn: 'Brooklyn',
+  queens: 'Queens',
+}
+
 const CATEGORY_ALIASES: Record<string, ClassifiedCategory> = {
   classified: 'all',
   classifieds: 'all',
@@ -26,6 +56,9 @@ const CATEGORY_ALIASES: Record<string, ClassifiedCategory> = {
   apartments: 'rental',
   babysitting: 'babysitting',
   babysitter: 'babysitting',
+  babysitters: 'babysitting',
+  'baby sitter': 'babysitting',
+  'baby sitters': 'babysitting',
   babysit: 'babysitting',
   nanny: 'babysitting',
   free: 'free_items',
@@ -46,7 +79,21 @@ const CATEGORY_ALIASES: Record<string, ClassifiedCategory> = {
   medical: 'medical_supplies_giveaway',
 }
 
-export function parseClassifiedsCommand(input: string): { category: ClassifiedCategory, query?: string } | null {
+function extractLocation(rest: string): { query?: string, zipCode?: string, area?: string } {
+  const value = rest.trim()
+  if (!value) return {}
+  const zip = value.match(/\b\d{5}\b/)?.[0]
+  const withoutZip = zip ? value.replace(zip, '').trim() : value
+  const areaFromZip = zip ? ZIP_TO_AREA[zip] : undefined
+  const areaAlias = AREA_ALIASES[withoutZip.toLowerCase()]
+  return {
+    query: withoutZip && !areaAlias ? withoutZip : undefined,
+    zipCode: zip,
+    area: areaFromZip || areaAlias,
+  }
+}
+
+export function parseClassifiedsCommand(input: string): { category: ClassifiedCategory, query?: string, zipCode?: string, area?: string } | null {
   const raw = input.trim()
   const lower = raw.toLowerCase().replace(/\s+/g, ' ')
   if (!lower) return null
@@ -54,15 +101,16 @@ export function parseClassifiedsCommand(input: string): { category: ClassifiedCa
   const m = lower.match(/^(?:classifieds?|ads?)\b(?:\s+(.+))?$/)
   if (m) {
     const rest = (m[1] || '').trim()
-    return { category: CATEGORY_ALIASES[rest] || 'all', query: rest && !CATEGORY_ALIASES[rest] ? rest : undefined }
+    if (CATEGORY_ALIASES[rest]) return { category: CATEGORY_ALIASES[rest] }
+    return { category: 'all', ...extractLocation(rest) }
   }
 
-  for (const [alias, category] of Object.entries(CATEGORY_ALIASES)) {
+  for (const [alias, category] of Object.entries(CATEGORY_ALIASES).sort((a, b) => b[0].length - a[0].length)) {
     if (lower === alias || lower.startsWith(`${alias} `)) {
       // Avoid stealing the existing broad HELP command.
       if (alias === 'help' && lower === 'help') return null
-      const query = lower.length > alias.length ? lower.slice(alias.length).trim() : undefined
-      return { category, query }
+      const rest = lower.length > alias.length ? lower.slice(alias.length).trim() : ''
+      return { category, ...extractLocation(rest) }
     }
   }
 
@@ -83,17 +131,20 @@ export async function listApprovedClassifieds(options: { category?: ClassifiedCa
   const where: any = {
     status: 'approved',
     destinations: { some: { kind: 'connect2kehilla', status: { in: ['approved', 'published'] }, mediaPolicy: 'text_only' } },
-    OR: [
-      { expiresAt: null },
-      { expiresAt: { gt: now } },
-    ],
+    AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }],
   }
   const cat = categoryWhere(category)
   if (cat) where.category = cat
-  if (options.zipCode) where.zipCode = options.zipCode
-  if (options.area) where.area = { contains: options.area, mode: 'insensitive' }
+  if (options.zipCode) {
+    const areaFromZip = ZIP_TO_AREA[options.zipCode]
+    where.AND.push({ OR: [
+      { zipCode: options.zipCode },
+      ...(areaFromZip ? [{ area: { contains: areaFromZip, mode: 'insensitive' } }] : []),
+    ] })
+  }
+  if (options.area && !options.zipCode) where.AND.push({ area: { contains: options.area, mode: 'insensitive' } })
   if (query) {
-    where.AND = [{
+    where.AND.push({
       OR: [
         { title: { contains: query, mode: 'insensitive' } },
         { publicText: { contains: query, mode: 'insensitive' } },
@@ -102,7 +153,7 @@ export async function listApprovedClassifieds(options: { category?: ClassifiedCa
         { zipCode: { contains: query, mode: 'insensitive' } },
         { contactPhone: { contains: query } },
       ],
-    }]
+    })
   }
 
   return (prisma as any).classifiedItem.findMany({
@@ -127,14 +178,14 @@ export async function listApprovedClassifieds(options: { category?: ClassifiedCa
 }
 
 export function formatClassifiedsForSms(items: any[], label = 'Classifieds') {
-  if (!items.length) return `📌 ${label}\n\nNo current approved listings found yet.`
+  if (!items.length) return `${label}\n\nNo current approved listings found yet.`
   const blocks = items.slice(0, 5).map((item, i) => {
     const lines = [`${i + 1}. ${item.title || item.category}`]
-    if (item.area || item.zipCode) lines.push(`📍 ${[item.area, item.zipCode].filter(Boolean).join(' ')}`)
+    if (item.area || item.zipCode) lines.push(`Area: ${[item.area, item.zipCode].filter(Boolean).join(' ')}`)
     const text = String(item.publicText || '').replace(/\s+/g, ' ').trim()
     if (text) lines.push(text.length > 220 ? `${text.slice(0, 217)}...` : text)
-    if (item.contactPhone && !text.includes(item.contactPhone)) lines.push(`☎️ ${item.contactPhone}`)
+    if (item.contactPhone && !text.includes(item.contactPhone)) lines.push(`Phone: ${item.contactPhone}`)
     return lines.join('\n')
   })
-  return [`📌 ${label}`, ...blocks].join('\n\n')
+  return [label, ...blocks].join('\n\n')
 }

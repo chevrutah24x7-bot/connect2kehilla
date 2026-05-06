@@ -256,7 +256,7 @@ export async function POST(request: NextRequest) {
     // ── WhatsApp Classifieds: CLASSIFIEDS / FREE / RENTALS / BABYSITTING / CLASSIFIEDS JOBS ──
     const classifiedsIntent = parseClassifiedsCommand(body)
     if (classifiedsIntent) {
-      const items = await listApprovedClassifieds({ category: classifiedsIntent.category, query: classifiedsIntent.query, limit: 5 })
+      const items = await listApprovedClassifieds({ category: classifiedsIntent.category, query: classifiedsIntent.query, zipCode: classifiedsIntent.zipCode, area: classifiedsIntent.area, limit: 5 })
       const responseText = formatClassifiedsForSms(items, classifiedsIntent.category === 'all' ? 'Classifieds' : classifiedsIntent.category.replace(/_/g, ' '))
       await prisma.query.create({
         data: { userId: user.id, rawMessage: body, parsedCategory: `classifieds:${classifiedsIntent.category}`, parsedIntent: 'INFO', responseText, processedAt: new Date() }
