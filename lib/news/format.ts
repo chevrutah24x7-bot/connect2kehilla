@@ -1,18 +1,19 @@
 import { categoryLabel } from './areas'
 
 export const NEWS_MENU = `📰 JEWISH NEWS
-Get short local Jewish news by area.
+Get short Jewish news by area.
 
-Examples:
-NEWS 11205 - Williamsburg
-NEWS BP - Boro Park
-NEWS CH - Crown Heights
+NEWS - all New York local news
+NEWS 11213 - ZIP / neighborhood only
+NEWS BP - Boro Park only
+NEWS CH - Crown Heights only
 NEWS ISRAEL
 NEWS WORLD
 
 Subscribe:
-NEWS 11205 SUB
+NEWS 11213 SUB
 SUB NEWS BP
+SUB NEWS WORLD
 
 Shows latest 10 approved items.
 No news sent on Shabbos.`

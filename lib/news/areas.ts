@@ -1,4 +1,5 @@
 export type NewsCategory =
+  | 'new_york'
   | 'boro_park'
   | 'williamsburg'
   | 'crown_heights'
@@ -11,6 +12,7 @@ export type NewsCategory =
   | 'world'
 
 export const NEWS_CATEGORY_LABELS: Record<NewsCategory, string> = {
+  new_york: 'New York Jewish News',
   boro_park: 'Boro Park',
   williamsburg: 'Williamsburg',
   crown_heights: 'Crown Heights',
@@ -35,6 +37,7 @@ export const NEWS_ZIP_TO_CATEGORY: Record<string, NewsCategory> = {
 }
 
 const ALIASES: Record<string, NewsCategory> = {
+  NY: 'new_york', NYC: 'new_york', 'NEW YORK': 'new_york', 'NEW YORK CITY': 'new_york', LOCAL: 'new_york',
   BP: 'boro_park', BORO: 'boro_park', BOROPARK: 'boro_park', 'BORO PARK': 'boro_park',
   WB: 'williamsburg', WMSBG: 'williamsburg', WILLI: 'williamsburg', WILLIAMSBURG: 'williamsburg',
   CH: 'crown_heights', CROWN: 'crown_heights', 'CROWN HEIGHTS': 'crown_heights',

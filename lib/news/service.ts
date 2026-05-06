@@ -17,7 +17,7 @@ function tokensWithoutNewsPrefix(body: string): string[] {
 export function parseNewsSms(body: string): NewsSmsIntent | null {
   const trimmed = body.trim()
   const upper = trimmed.toUpperCase().replace(/\s+/g, ' ')
-  if (upper === 'NEWS' || upper === 'N') return { type: 'menu' }
+  if (upper === 'NEWS' || upper === 'N') return { type: 'list', category: 'new_york' }
   if (upper === 'NEWS ?' || upper === 'N ?' || upper === 'NEWS HELP' || upper === 'N HELP' || upper === 'HELP NEWS') return { type: 'help' }
   if (/^(?:NEWS|N) (?:STOP|UNSUB|UNSUBSCRIBE|CANCEL)$/.test(upper)) return { type: 'unsubscribe', allNews: true }
 
@@ -47,7 +47,7 @@ export function parseNewsSms(body: string): NewsSmsIntent | null {
     if (isSub) parts.pop()
     if (isUnsub) parts.pop()
     const arg = parts.join(' ').trim()
-    if (!arg) return isUnsub ? { type: 'unsubscribe', allNews: true } : { type: 'menu' }
+    if (!arg) return isUnsub ? { type: 'unsubscribe', allNews: true } : { type: 'list', category: 'new_york' }
     if (isUnsub && arg === 'ALL') return { type: 'unsubscribe', allNews: true }
     const zip = /^\d{5}$/.test(arg) ? arg : null
     const category = normalizeNewsCategory(arg)
@@ -90,10 +90,12 @@ export async function handleNewsSms(intent: NewsSmsIntent, userId: string): Prom
 
   if (intent.type === 'list') {
     const now = new Date()
+    const localNyCategories = ['boro_park', 'williamsburg', 'crown_heights', 'brooklyn', 'staten_island', 'queens', 'five_towns', 'bronx']
+    const categoryWhere = intent.category === 'new_york' ? { in: localNyCategories } : intent.category
     const items = await prisma.newsItem.findMany({
       where: {
         status: 'approved',
-        category: intent.category,
+        category: categoryWhere,
         expiresAt: { gt: now },
         OR: [{ visibleFrom: null }, { visibleFrom: { lte: now } }],
       },

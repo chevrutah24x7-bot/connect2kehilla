@@ -180,7 +180,8 @@ CHARITY 11213   - ask for help / tzedaka
 ADD CHARITY     - list nonprofit
 
 📰 NEWS
-NEWS CH         - local NY Jewish news
+NEWS            - all NY Jewish news
+NEWS 11213      - ZIP/area news only
 NEWS WORLD      - world Jewish news
 
 17,000+ businesses | connect2kehilla.com`,
@@ -371,9 +372,11 @@ All information is kept private.`,
   NEWS_HELP: `NEWS - Jewish News
 
 LOCAL NY NEWS:
-NEWS CH - Crown Heights
-NEWS BP - Boro Park
-NEWS 11205 - Williamsburg
+NEWS - all New York local Jewish news
+NEWS 11213 - ZIP / neighborhood only
+NEWS CH - Crown Heights only
+NEWS BP - Boro Park only
+NEWS 11205 - Williamsburg only
 NEWS FLATBUSH
 
 WORLD / ISRAEL:
@@ -504,7 +507,8 @@ export async function getMenuMessage(): Promise<string> {
     'ADD CHARITY     - list nonprofit',
     '',
     '📰 NEWS',
-    'NEWS CH         - local NY Jewish news',
+    'NEWS            - all NY Jewish news',
+    'NEWS 11213      - ZIP/area news only',
     'NEWS WORLD      - world Jewish news',
     '',
     `${count} businesses | connect2kehilla.com`,
