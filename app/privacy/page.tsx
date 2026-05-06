@@ -1,8 +1,15 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy',
-  description: 'Connect2Kehilla privacy policy — how we handle your SMS data and personal information.',
+  title: 'Privacy Policy — SMS Data & User Privacy',
+  description: 'Connect2Kehilla privacy policy — how we handle SMS messages, phone numbers, search queries, opt-outs, retention, and user privacy for our kosher phone directory.',
+  alternates: { canonical: 'https://www.connect2kehilla.com/privacy' },
+  openGraph: {
+    title: 'Privacy Policy — Connect2Kehilla',
+    description: 'How Connect2Kehilla handles SMS data and user privacy.',
+    url: 'https://www.connect2kehilla.com/privacy',
+    type: 'article',
+  },
 }
 
 export default function PrivacyPage() {
@@ -59,7 +66,7 @@ export default function PrivacyPage() {
             <h2 className="text-2xl font-semibold text-gray-800 mb-3">Contact Us</h2>
             <p className="text-gray-600">
               For privacy-related inquiries, text HELP to (888) 516-3399 or email us at
-              connect2kehilla@gmail.com.
+              info@connect2kehilla.com.
             </p>
           </section>
         </div>

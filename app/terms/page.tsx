@@ -1,8 +1,15 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Terms of Service',
-  description: 'Connect2Kehilla terms of service for our SMS business directory service.',
+  title: 'Terms of Service — Connect2Kehilla SMS Directory',
+  description: 'Terms of service for Connect2Kehilla, including SMS consent, STOP/HELP instructions, business directory accuracy, Shabbat observance, and acceptable use.',
+  alternates: { canonical: 'https://www.connect2kehilla.com/terms' },
+  openGraph: {
+    title: 'Terms of Service — Connect2Kehilla',
+    description: 'Terms for using the Connect2Kehilla SMS business directory.',
+    url: 'https://www.connect2kehilla.com/terms',
+    type: 'article',
+  },
 }
 
 export default function TermsPage() {
@@ -105,7 +112,7 @@ export default function TermsPage() {
             <h2 className="text-2xl font-semibold text-gray-800 mb-3">Contact</h2>
             <p className="text-gray-600">
               For questions about these terms, text HELP to (888) 516-3399 or email
-              connect2kehilla@gmail.com.
+              info@connect2kehilla.com.
             </p>
           </section>
         </div>

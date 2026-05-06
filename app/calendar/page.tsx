@@ -2,8 +2,15 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Jewish Calendar Commands — Candle Lighting, Sfiras HaOmer, Rosh Chodesh | Connect2Kehilla',
-  description: 'SMS commands for candle lighting times, Sfiras Ha\'Omer, Rosh Chodesh, fast days, and Birkas HaLevana. Works on any kosher phone.',
+  title: 'Jewish Calendar SMS Commands — Candle Lighting, Zmanim, Sfiras HaOmer',
+  description: 'SMS commands for candle lighting times, zmanim, Sfiras Ha\'Omer, Rosh Chodesh, fast days, and Birkas HaLevana. Works on any kosher phone.',
+  alternates: { canonical: 'https://www.connect2kehilla.com/calendar' },
+  openGraph: {
+    title: 'Jewish Calendar SMS Commands — Connect2Kehilla',
+    description: 'Get candle lighting, zmanim, Rosh Chodesh, fast days, and more by SMS.',
+    url: 'https://www.connect2kehilla.com/calendar',
+    type: 'website',
+  },
 }
 
 export default function CalendarPage() {

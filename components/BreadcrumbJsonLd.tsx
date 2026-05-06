@@ -8,7 +8,7 @@ const LABELS: Record<string, string> = {
   terms: 'Terms of Service',
 }
 
-const BASE = 'https://connect2kehilla.com'
+const BASE = 'https://www.connect2kehilla.com'
 
 export default function BreadcrumbJsonLd() {
   const pathname = usePathname()

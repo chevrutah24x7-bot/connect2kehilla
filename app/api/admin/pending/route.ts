@@ -55,15 +55,24 @@ export async function GET(request: NextRequest) {
     take: 50,
   })
 
+  const newsItems = await prisma.newsItem.findMany({
+    where: { status: { in: ['candidate', 'needs_confirmation', 'pending_review'] } },
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+    include: { source: true },
+  })
+
   return NextResponse.json({
     businesses,
     charityRequests,
     announcements,
+    newsItems,
     counts: {
       businesses: businesses.length,
       charityRequests: charityRequests.length,
       announcements: announcements.length,
-      total: businesses.length + charityRequests.length + announcements.length,
+      newsItems: newsItems.length,
+      total: businesses.length + charityRequests.length + announcements.length + newsItems.length,
     },
   })
   } catch (err: any) {

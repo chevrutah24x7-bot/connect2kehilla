@@ -4,18 +4,23 @@
 import twilio from 'twilio'
 import prisma from '@/lib/db'
 
-const accountSid = process.env.TWILIO_ACCOUNT_SID!
-const authToken = process.env.TWILIO_AUTH_TOKEN!
-const twilioPhone = process.env.TWILIO_PHONE_NUMBER!
+const twilioPhone = process.env.TWILIO_PHONE_NUMBER
 
-const client = twilio(accountSid, authToken)
+function getTwilioClient() {
+  const accountSid = process.env.TWILIO_ACCOUNT_SID
+  const authToken = process.env.TWILIO_AUTH_TOKEN
+  if (!accountSid || !authToken || !twilioPhone) {
+    throw new Error('Twilio environment variables are not configured')
+  }
+  return twilio(accountSid, authToken)
+}
 
 // ============================================
 // Отправка SMS
 // ============================================
 export async function sendSMS(to: string, body: string): Promise<boolean> {
   try {
-    const message = await client.messages.create({
+    const message = await getTwilioClient().messages.create({
       body,
       from: twilioPhone,
       to,
@@ -160,6 +165,7 @@ ZMANIM   - zmanim & Jewish calendar
 GMACH    - free loan gemachs
 SHIDDUCH - singles & matchmaking
 CHARITY  - tzedaka & donations
+NEWS     - local Jewish news
 
 TIP: Add ? for help (Example: JOBS ?)
 17,000+ businesses | connect2kehilla.com`,
@@ -347,6 +353,23 @@ Or text SHIDDUCH for options:
 
 All information is kept private.`,
 
+  NEWS_HELP: `NEWS - Local Jewish News
+
+GET NEWS:
+NEWS 11205 - Williamsburg
+NEWS BP - Boro Park
+NEWS CH - Crown Heights
+NEWS ISRAEL
+NEWS WORLD
+
+SUBSCRIBE:
+NEWS 11205 SUB
+NEWS BP SUB
+
+STOP:
+NEWS 11205 STOP
+NEWS ALL STOP`,
+
   CHARITY_HELP: `CHARITY - Tzedaka & Donations
 
 Text CHARITY [type or ZIP]
@@ -389,21 +412,6 @@ or: UNSUB <topic>
 
 STOP ALL:
 Text UNSUBSCRIBE`,
-
-  TORAH_HELP: `📖 TORAH CLASSES — daily shiurim by area
-
-Reply TORAH to see the menu:
-  1 — for Men + ZIP
-  2 — for Women + ZIP
-  3 — for Bochurim (Teens) + ZIP
-  4 — Add a new class
-
-After viewing a list:
-  SUB <number>   — get 1-hour-before reminder
-  STOP <number>  — stop reminders
-
-Adding a class is a 9-step form.
-New classes go through admin review.`,
 
   ZIP_HELP: `For better results, add your ZIP code
 or neighborhood name.
@@ -466,7 +474,7 @@ export async function getMenuMessage(): Promise<string> {
     'GMACH     - free loan gemachs',
     'SHIDDUCH  - singles & matchmaking',
     'CHARITY   - tzedaka & donations',
-    'TORAH     - Torah classes (shiurim)',
+    'NEWS      - local Jewish news',
     'SUBSCRIBE - get SMS alerts (try SUBSCRIBE ?)',
     '',
     `${count} businesses | connect2kehilla.com`,
@@ -484,5 +492,7 @@ export function validateTwilioRequest(
   url: string,
   params: Record<string, string>
 ): boolean {
+  const authToken = process.env.TWILIO_AUTH_TOKEN
+  if (!authToken) return false
   return twilio.validateRequest(authToken, signature, url, params)
 }

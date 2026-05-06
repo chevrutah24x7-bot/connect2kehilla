@@ -277,15 +277,17 @@ export function getStoreById(id: string): Store | null {
   return STORES.find(s => s.id === id) || null;
 }
 
+// Areas where we suppress all internet/website mentions in user-facing SMS
+// (per Beis Din endorsement requirements for Hasidic communities).
+const HIDE_WEB_AREAS = new Set(['Williamsburg']);
+
 export function formatStoreListForSMS(storeList?: Store[], areaLabel?: string): string {
   const stores = storeList || STORES;
   const title = areaLabel ? `🏷 ${areaLabel} Stores:` : '🏷 Kosher Store Specials:';
-  if (stores.length === 0) {
-    return `${title}\nNo active specials are available right now. Please try again later.`;
-  }
   const lines = stores.map((s, i) => {
-    // Show (website only) only for stores with no API and no scrapeUrl at all
-    const tag = !s.apiBase && !s.scrapeUrl ? ' (website only)' : '';
+    // Show (website only) only for stores with no API and no scrapeUrl at all,
+    // and only outside areas where website mentions are suppressed.
+    const tag = !s.apiBase && !s.scrapeUrl && !HIDE_WEB_AREAS.has(s.area) ? ' (website only)' : '';
     return `${i + 1}. ${s.name}${tag}`;
   });
   return `${title}\n${lines.join('\n')}\n\nReply 1-${stores.length} to see specials`;
@@ -435,7 +437,7 @@ export function formatSpecialsForSMS(store: Store, specials: Special[]): string 
     const hasPriceSource = Boolean(store.apiBase || store.scrapeUrl);
     const base = !hasPriceSource
       ? `🏷 ${store.name}\nLive specials are not connected for this store yet.`
-      : (!store.apiBase && store.webUrl)
+      : (!store.apiBase && store.webUrl && !HIDE_WEB_AREAS.has(store.area))
         ? `🏷 ${store.name}\nVisit their website for specials:\n${store.webUrl}`
         : `🏷 ${store.name}\nNo specials available right now.`;
     return `${base}${infoLine}\n\nReply SPECIALS for store list`;

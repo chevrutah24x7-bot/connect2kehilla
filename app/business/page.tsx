@@ -1,8 +1,15 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'List Your Business',
-  description: 'Get your business listed in the Connect2Kehilla SMS directory and reach customers in the Jewish community.',
+  title: 'List Your Business — Free Kosher SMS Directory Listing',
+  description: 'Get your business listed in the Connect2Kehilla kosher SMS directory. Reach Jewish community customers on kosher phones in Brooklyn, Monsey, Lakewood, and more.',
+  alternates: { canonical: 'https://www.connect2kehilla.com/business' },
+  openGraph: {
+    title: 'List Your Business — Connect2Kehilla',
+    description: 'Free business listings and paid placements for the Jewish community SMS directory.',
+    url: 'https://www.connect2kehilla.com/business',
+    type: 'website',
+  },
 }
 
 export default function BusinessPage() {
@@ -66,7 +73,7 @@ export default function BusinessPage() {
             Text (888) 516-3399
           </a>
           <p className="text-blue-200 text-sm mt-4">
-            Or email us at connect2kehilla@gmail.com
+            Or email us at list@connect2kehilla.com
           </p>
         </div>
 

@@ -179,12 +179,27 @@ export function detectMazelTovMenu(body: string): MazelTovMenuIntent {
 // ─────────────────────────────────────────────
 // Format list of recent approved Mazel Tov announcements
 // ─────────────────────────────────────────────
+function isVisibleAnnouncement(ann: any): boolean {
+  // COLlive importer stores scheduling metadata in rejectionReason to avoid a schema migration.
+  // Hide future Shabbos-gated announcements until displayAt, and hide events after deleteAt.
+  if (!ann?.rejectionReason || typeof ann.rejectionReason !== 'string') return true
+  try {
+    const meta = JSON.parse(ann.rejectionReason)
+    if (!['collive', 'chabadinfo', 'collive-events'].includes(meta?.source)) return true
+    const now = Date.now()
+    if (meta.displayAt && new Date(meta.displayAt).getTime() > now) return false
+    if (meta.deleteAt && new Date(meta.deleteAt).getTime() <= now) return false
+  } catch {}
+  return true
+}
+
 export async function formatMazelTovList(limit = 5): Promise<string> {
-  const recent = await prisma.announcement.findMany({
+  const rows = await prisma.announcement.findMany({
     where: { approvalStatus: 'APPROVED' },
     orderBy: { sentAt: 'desc' },
-    take: limit,
+    take: Math.max(limit * 4, 20),
   })
+  const recent = rows.filter(isVisibleAnnouncement).slice(0, limit)
 
   if (recent.length === 0) {
     return `🎊 MAZEL TOV — no recent simchas yet.\n\nShare yours! Text:\n  MAZEL TOV <your message>\n\nOr text ADD MAZEL TOV for full instructions.`
@@ -213,6 +228,38 @@ export async function formatMazelTovList(limit = 5): Promise<string> {
 // ─────────────────────────────────────────────
 // Instructions for adding a mazel tov via SMS
 // ─────────────────────────────────────────────
+export function detectLechaimMenu(body: string): 'list' | null {
+  const t = body.trim().toUpperCase().replace(/[’`]/g, "'")
+  if (/^(L'?CHAIM|LECHAIM|L CHAIM)$/.test(t)) return 'list'
+  return null
+}
+
+export async function formatLechaimList(limit = 5, zipCode = '11213'): Promise<string> {
+  const rows = await prisma.announcement.findMany({
+    where: {
+      approvalStatus: 'APPROVED',
+      type: 'lechaim',
+      zipCode,
+    },
+    orderBy: { sentAt: 'asc' },
+    take: Math.max(limit * 4, 20),
+  })
+  const upcoming = rows.filter(isVisibleAnnouncement).slice(0, limit)
+
+  if (upcoming.length === 0) {
+    return `🥂 L'CHAIM — no upcoming Crown Heights L'Chaims listed right now.\n\nReply MAZEL TOV for recent simchas.`
+  }
+
+  const lines: string[] = ['🥂 UPCOMING L\'CHAIMS — Crown Heights', '']
+  for (const ann of upcoming) {
+    const preview = ann.text.length > 150 ? ann.text.slice(0, 150) + '…' : ann.text
+    lines.push(preview)
+    lines.push('')
+  }
+  lines.push('Source: COLlive calendar via Connect2Kehilla')
+  return lines.join('\n')
+}
+
 export function formatMazelTovInstructions(): string {
   return [
     '🎊 SHARE A SIMCHA',

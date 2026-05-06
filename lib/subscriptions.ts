@@ -110,6 +110,11 @@ export async function formatMySubscriptions(userId: string): Promise<string> {
   }
   const lines: string[] = ['📬 YOUR SUBSCRIPTIONS', '']
   for (const sub of subs) {
+    if (sub.topic === 'news') {
+      const loc = sub.zipCode ? ` (${sub.zipCode})` : sub.area ? ` (${sub.area.replace(/_/g, ' ')})` : ''
+      lines.push(`📰 News${loc}`)
+      continue
+    }
     const topic = TOPICS.find(t => t.key === sub.topic)
     if (!topic) continue
     const loc = sub.zipCode ? ` (${sub.zipCode})` : ''
@@ -132,10 +137,12 @@ export async function subscribe(userId: string, topicInput: string, zip: string 
     return `❓ Unknown topic "${topicInput}". Reply SUB to see the menu.`
   }
 
+  const scopeKey = zip ? `${topic.key}:zip:${zip}` : 'global'
+
   // upsert
   await prisma.subscription.upsert({
-    where: { userId_topic: { userId, topic: topic.key } },
-    create: { userId, topic: topic.key, zipCode: zip, isActive: true },
+    where: { userId_topic_scopeKey: { userId, topic: topic.key, scopeKey } },
+    create: { userId, topic: topic.key, scopeKey, zipCode: zip, isActive: true },
     update: { isActive: true, zipCode: zip || undefined },
   })
 

@@ -21,8 +21,8 @@
       "schedule": "0 0 * * 0"
     },
     {
-      "path": "/api/cron/torah-reminders",
-      "schedule": "*/15 10-23,0-3 * * *"
+      "path": "/api/cron/news",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

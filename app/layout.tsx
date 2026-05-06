@@ -29,8 +29,7 @@ export const metadata: Metadata = {
     canonical: 'https://www.connect2kehilla.com',
     languages: {
       'en-US': 'https://www.connect2kehilla.com',
-      'he': 'https://www.connect2kehilla.com',
-      'yi': 'https://www.connect2kehilla.com',
+      'x-default': 'https://www.connect2kehilla.com',
     },
   },
   openGraph: {

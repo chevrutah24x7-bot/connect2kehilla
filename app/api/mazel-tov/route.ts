@@ -2,7 +2,10 @@
 // POST /api/mazel-tov
 
 import { NextRequest, NextResponse } from 'next/server'
-import { submitMazelTov } from '@/lib/mazel-tov'
+
+// Avoid initializing DB/Twilio/Resend dependencies during static build analysis.
+export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,6 +19,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Phone number is required' }, { status: 400 })
     }
 
+    const { submitMazelTov } = await import('@/lib/mazel-tov')
     const result = await submitMazelTov({
       text: text.trim(),
       type: type || 'mazel_tov',

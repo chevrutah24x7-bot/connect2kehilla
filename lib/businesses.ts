@@ -88,6 +88,8 @@ interface SearchResult {
   name: string
   phone: string
   area: string | null
+  address?: string | null
+  website?: string | null
   categories: string[]
   status: BusinessStatus
 }
@@ -114,6 +116,10 @@ const CATEGORY_SYNONYMS: Record<string, string[]> = {
   flowers: ['flowers', 'florist', 'florists'],
   cleaning_service: ['cleaning_service', 'cleaners'],
   real_estate: ['real_estate', 'real_estate_management'],
+  short_term_rent: ['short_term_rent', 'short_rent', 'rent', 'rental'],
+  short_rent: ['short_term_rent', 'short_rent', 'rent', 'rental'],
+  rent: ['short_term_rent', 'short_rent', 'rent', 'rental'],
+  rental: ['short_term_rent', 'short_rent', 'rent', 'rental'],
   mortgages: ['mortgages', 'mortgage'],
   lawyers: ['lawyers', 'lawyer', 'attorneys'],
   accountants: ['accountants', 'accountant', 'cpa'],
@@ -277,6 +283,8 @@ export async function searchBusinesses(params: SearchParams): Promise<SearchResu
       area: true,
       categories: true,
       status: true,
+      address: true,
+      website: true,
     }
   })
 
@@ -396,6 +404,8 @@ export async function searchBusinessesFuzzy(params: SearchParams): Promise<Searc
       area: true,
       categories: true,
       status: true,
+      address: true,
+      website: true,
     }
   })
 }

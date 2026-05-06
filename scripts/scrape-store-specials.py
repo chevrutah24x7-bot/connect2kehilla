@@ -246,34 +246,108 @@ def class_starts_with(prefix: str):
     return lambda v: bool(v and pat.search(v))
 
 
+def _clean_localexpress_meta_special(meta_name: str) -> Optional[dict]:
+    """Parse LocalExpress Angular meta names such as:
+      - Buy Lowfat Milk for $3.19
+      - Buy Organic Strawberry Water Pops 8 ct for $5.69 When you spend $10 ...
+      - Klein's Raw Almonds - Only $5.49/Lb When you spend $10 ...
+    """
+    raw = re.sub(r"\s+", " ", meta_name or "").strip()
+    if not raw:
+        return None
+
+    buy = re.match(r"^Buy (.+?) for (\$\d+(?:\.\d{1,2})?(?:/[A-Za-z]+)?)\b(?:\s+When\b.*)?$", raw, re.I)
+    if buy:
+        return {"name": buy.group(1).strip(), "price": buy.group(2).strip(), "oldPrice": None, "category": "Sale"}
+
+    only = re.match(r"^(.+?)\s+-\s+Only\s+(\$\d+(?:\.\d{1,2})?(?:/[A-Za-z]+)?)(?:\s+When\b.*)?$", raw, re.I)
+    if only:
+        return {"name": only.group(1).strip(), "price": only.group(2).strip(), "oldPrice": None, "category": "Sale"}
+
+    return None
+
+
+def _price_text(el) -> Optional[str]:
+    if not el:
+        return None
+    txt = re.sub(r"\s+", " ", el.get_text(separator=" ", strip=True))
+    m = re.search(r"\$\d+(?:\.\d{1,2})?(?:/[A-Za-z]+)?", txt)
+    return m.group(0) if m else None
+
+
 def parse_localexpress(html: str, cfg: dict = None) -> List[dict]:
-    """localexpress.io React frontend with styled-components classes."""
+    """LocalExpress storefronts.
+
+    Older builds used styled-components classes (ProductCardWrapper-/...).
+    Current builds are Angular and render div.item.special-item cards. Support
+    both so a CSS/frontend deploy does not silently wipe prices.
+    """
     soup = BeautifulSoup(html, "html.parser")
-    cards = soup.find_all(class_=class_starts_with(LE_CARD))
     specials = []
     seen = set()
+
+    # Legacy styled-components markup.
+    cards = soup.find_all(class_=class_starts_with(LE_CARD))
     for card in cards:
         title_el = card.find(class_=class_starts_with(LE_TITLE))
         price_el = card.find(class_=class_starts_with(LE_PRICE))
         old_price_el = card.find(class_=class_starts_with(LE_OLD_PRICE))
 
-        if not title_el or not price_el or not old_price_el:
-            continue  # only keep items actually on sale (have a strikethrough price)
+        if not title_el or not price_el:
+            continue
 
         name = re.sub(r"\s+", " ", title_el.get_text(separator=" ", strip=True))
         price = price_el.get_text(strip=True)
-        old_price = old_price_el.get_text(strip=True)
+        old_price = old_price_el.get_text(strip=True) if old_price_el else None
 
         key = f"{name}|{price}"
         if key in seen:
             continue
         seen.add(key)
-        specials.append({
-            "name": name,
-            "price": price,
-            "oldPrice": old_price,
-            "category": "Sale",
-        })
+        specials.append({"name": name, "price": price, "oldPrice": old_price, "category": "Sale"})
+
+    # Current Angular markup: div.item.special-item.
+    for card in soup.select("div.item.special-item"):
+        parsed = None
+
+        # Foodoo-style cards expose explicit name/sale/regular price nodes.
+        name_el = card.select_one(".data .name, .name")
+        sale_el = card.select_one(".sale-price")
+        regular_el = card.select_one(".regular-price")
+        if name_el and sale_el:
+            brand_el = card.select_one(".brand")
+            weight_el = card.select_one(".weight")
+            parts = []
+            if brand_el:
+                brand = re.sub(r"\s+", " ", brand_el.get_text(" ", strip=True)).strip()
+                if brand:
+                    parts.append(brand)
+            name = re.sub(r"\s+", " ", name_el.get_text(" ", strip=True)).strip()
+            if name and (not parts or name.lower() not in parts[0].lower()):
+                parts.append(name)
+            if weight_el:
+                weight = re.sub(r"\s+", " ", weight_el.get_text(" ", strip=True)).strip()
+                if weight:
+                    parts.append(weight)
+            price = _price_text(sale_el)
+            old_price = _price_text(regular_el)
+            if name and price:
+                parsed = {"name": " ".join(parts) or name, "price": price, "oldPrice": old_price if old_price != price else None, "category": "Sale"}
+
+        # Hatzlacha/GlattMart/Foodex-style cards often only expose a Schema.org
+        # meta name like "Buy X for $Y" plus a promotion tag.
+        if not parsed:
+            meta = card.find("meta", attrs={"itemprop": "name"})
+            parsed = _clean_localexpress_meta_special(meta.get("content", "") if meta else "")
+
+        if not parsed or not parsed.get("name") or not parsed.get("price"):
+            continue
+        key = f"{parsed['name']}|{parsed['price']}"
+        if key in seen:
+            continue
+        seen.add(key)
+        specials.append(parsed)
+
     return specials
 
 

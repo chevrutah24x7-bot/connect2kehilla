@@ -33,6 +33,8 @@ const CATEGORY_ALIASES: Record<string, string> = {
   'cleaning': 'cleaning_service', 'cleaner': 'cleaning_service',
   'real estate': 'real_estate', 'realtor': 'real_estate', 'realty': 'real_estate',
   'apartment': 'real_estate', 'apt': 'real_estate', 'housing': 'real_estate',
+  'short rent': 'short_term_rent', 'short rental': 'short_term_rent', 'short term rent': 'short_term_rent',
+  'short term rental': 'short_term_rent', 'rental': 'short_term_rent', 'rent': 'short_term_rent',
   'jewlery': 'jewelry', 'jeweler': 'jewelry',
   'optician': 'optical', 'eye doctor': 'optical', 'glasses': 'optical',
   'glass shop': 'glass_and_mirror', 'glass store': 'glass_and_mirror',
@@ -48,18 +50,6 @@ const CATEGORY_ALIASES: Record<string, string> = {
   'bet din': 'beis_din', 'beit din': 'beis_din', 'beys din': 'beis_din',
   'rabbinical court': 'beis_din', 'rabbinic court': 'beis_din',
   'jewish court': 'beis_din', 'בית דין': 'beis_din', 'בעצ דין': 'beis_din',
-
-  // Torah class / Shiur — daily lessons by neighborhood
-  'torah class': 'torah_class', 'torah classes': 'torah_class',
-  'torah lesson': 'torah_class', 'torah lessons': 'torah_class',
-  'shiur': 'torah_class', 'shiurim': 'torah_class', 'shiurei': 'torah_class',
-  'shiyur': 'torah_class', 'shir': 'torah_class',
-  'class': 'torah_class', 'classes': 'torah_class',
-  'lesson': 'torah_class', 'lessons': 'torah_class',
-  'urok': 'torah_class', 'урок': 'torah_class', 'уроки': 'torah_class',
-  'класс торы': 'torah_class', 'урок торы': 'torah_class',
-  'שיעור': 'torah_class', 'שיעורים': 'torah_class',
-  'דף יומי': 'torah_class', 'daf yomi': 'torah_class',
 
   // Hashgacha / Kashrus certifications
   'ou': 'cert:OU', 'orthodox union': 'cert:OU',
@@ -292,10 +282,12 @@ const KEYWORD_TO_CATEGORY: Record<string, string> = {
   'house cleaning': 'cleaning_service', 'maid service': 'cleaning_service',
   'tutor': 'tutoring', 'tutors': 'tutoring', 'tutoring': 'tutoring',
   'realtor': 'real_estate', 'real estate': 'real_estate', 'realestate': 'real_estate', 'real estate agent': 'real_estate',
+  'short rent': 'short_term_rent', 'short rental': 'short_term_rent', 'short term rent': 'short_term_rent',
+  'short term rental': 'short_term_rent', 'rental': 'short_term_rent', 'rent': 'short_term_rent',
   'mortgage': 'mortgages', 'mortgages': 'mortgages', 'mortgage broker': 'mortgages',
   'insurance': 'insurance', 'insurance agent': 'insurance', 'insurance broker': 'insurance',
   'travel agent': 'travel', 'travel agency': 'travel', 'travel': 'travel',
-  'car rental': 'car_rentals', 'rental car': 'car_rentals',
+  'car rental': 'car_rentals', 'rental car': 'car_rentals', 'rent a car': 'car_rentals',
   'limo': 'car_service', 'limousine': 'car_service', 'car service': 'car_service',
   'tailor': 'tailoring', 'tailoring': 'tailoring', 'alterations': 'tailoring',
   'shoemaker': 'shoe_repair', 'shoe repair': 'shoe_repair',
@@ -396,6 +388,9 @@ const KEYWORD_TO_CATEGORY: Record<string, string> = {
  */
 export function matchKeywordToCategory(input: string): string | null {
   const lower = input.toLowerCase().trim();
+
+  // Avoid generic "rent" catching car-rental requests.
+  if (/\b(rent a car|car rental|rental car)\b/i.test(lower)) return 'car_rentals'
 
   // Exact match
   if (KEYWORD_TO_CATEGORY[lower]) return KEYWORD_TO_CATEGORY[lower];

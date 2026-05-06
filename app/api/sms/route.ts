@@ -27,14 +27,17 @@ import {
   formatBirkatHalevana,
 } from '@/lib/jewish-calendar'
 import { detectSubIntent, handleSubIntent, subscribeHint } from '@/lib/subscriptions'
+import { parseNewsSms, handleNewsSms } from '@/lib/news/service'
+import { detectTorahClassIntent, handleTorahClassIntent, handleTorahNumberReply, parseTorahReminderNumber, subscribeToTorahReminder } from '@/lib/torah-classes'
 import {
   parseMazelTovSubmission,
   submitMazelTov,
   detectMazelTovMenu,
+  detectLechaimMenu,
   formatMazelTovList,
+  formatLechaimList,
   formatMazelTovInstructions,
 } from '@/lib/mazel-tov'
-import { dispatchTorahMessage, isTorahTrigger } from '@/lib/torah-class'
 import { isShabbatNow } from '@/lib/is-shabbat'
 import prisma from '@/lib/db'
 
@@ -53,9 +56,9 @@ const HELP_MESSAGE_BY_KEY: Record<HelpKey, string> = {
   gmach_help:    MESSAGES.GMACH_HELP,
   shidduch_help: MESSAGES.SHIDDUCH_HELP,
   charity_help:  MESSAGES.CHARITY_HELP,
+  news_help:     MESSAGES.NEWS_HELP,
   subscribe_help: MESSAGES.SUBSCRIBE_HELP,
   zip_help:      MESSAGES.ZIP_HELP,
-  torah_help:    MESSAGES.TORAH_HELP,
 }
 
 // ============================================
@@ -217,6 +220,16 @@ export async function POST(request: NextRequest) {
       return createTwiMLResponse(menu)
     }
 
+    // ── L'Chaim list: exact "LECHAIM" shows upcoming Crown Heights L'Chaims.
+    // "LECHAIM ?" / "HELP LECHAIM" still goes through the help-command block below.
+    if (detectLechaimMenu(body) === 'list') {
+      const responseText = await formatLechaimList(5, '11213')
+      await prisma.query.create({
+        data: { userId: user.id, rawMessage: body, parsedCategory: 'lechaim_list', parsedIntent: 'INFO', responseText, processedAt: new Date() }
+      })
+      return createTwiMLResponse(responseText)
+    }
+
     // ── Per-category help commands: "SIMCHA ?", "? jobs", "help minyan", etc. ──
     // Runs BEFORE Mazel Tov / Charity / Jobs fast-paths so that, e.g.,
     // "SIMCHA ?" returns SIMCHA_HELP instead of the Mazel Tov list.
@@ -229,26 +242,14 @@ export async function POST(request: NextRequest) {
       return createTwiMLResponse(responseText)
     }
 
-    // ── Torah Classes — wizard, list, subscribe to per-class reminders ──
-    // Runs BEFORE detectSubIntent so "SUB 1" after a torah list goes to the
-    // class subscription handler, not the topic-1 (mazel_tov) handler.
-    // Returns null when there is no active torah context, in which case the
-    // generic SUB handler still gets a chance.
-    const torahResult = await dispatchTorahMessage(user.id, from, body)
-    if (torahResult) {
-      // Persist the marker (or plain log) for state continuation
-      const rawForLog = torahResult.rawMessageMarker ?? body
+    // ── Jewish News Digest: NEWS / NEWS <zip|area> / SUB NEWS <area> / UNSUB NEWS ──
+    const newsIntent = parseNewsSms(body)
+    if (newsIntent) {
+      const responseText = await handleNewsSms(newsIntent, user.id)
       await prisma.query.create({
-        data: {
-          userId: user.id,
-          rawMessage: rawForLog,
-          parsedCategory: 'torah_class',
-          parsedIntent: 'INFO',
-          responseText: torahResult.reply,
-          processedAt: new Date(),
-        }
+        data: { userId: user.id, rawMessage: body, parsedCategory: 'news', parsedZip: 'zip' in newsIntent ? newsIntent.zip || null : null, parsedArea: 'category' in newsIntent && newsIntent.category ? newsIntent.category : null, parsedIntent: 'INFO', responseText, processedAt: new Date() }
       })
-      return createTwiMLResponse(torahResult.reply + (isFirstContact ? FIRST_CONTACT_TIP : ''))
+      return createTwiMLResponse(responseText)
     }
 
     // ── Subscriptions: SUB / SUBSCRIBE / UNSUB / MY SUBS / SUB <topic> [zip] ──
@@ -261,6 +262,25 @@ export async function POST(request: NextRequest) {
         })
         return createTwiMLResponse(responseText)
       }
+    }
+
+    // ── Torah Classes: browse/add/today/reminders/error reports ──
+    const torahReminderNumber = parseTorahReminderNumber(body)
+    if (torahReminderNumber) {
+      const responseText = await subscribeToTorahReminder(user.id, torahReminderNumber)
+      await prisma.query.create({
+        data: { userId: user.id, rawMessage: body, parsedCategory: 'torah_class_reminder', parsedIntent: 'INFO', responseText, processedAt: new Date() }
+      })
+      return createTwiMLResponse(responseText)
+    }
+
+    const torahIntent = detectTorahClassIntent(body)
+    if (torahIntent && torahIntent.type !== 'detail') {
+      const responseText = await handleTorahClassIntent(torahIntent, user.id, from)
+      await prisma.query.create({
+        data: { userId: user.id, rawMessage: body, parsedCategory: 'torah_class', parsedZip: 'zip' in torahIntent ? torahIntent.zip : undefined, parsedArea: 'area' in torahIntent ? torahIntent.area : undefined, parsedIntent: 'INFO', responseText, processedAt: new Date() }
+      })
+      return createTwiMLResponse(responseText + (isFirstContact ? FIRST_CONTACT_TIP : ''))
     }
 
     // ── Mazel Tov menu (view list or get instructions) ──
@@ -472,7 +492,7 @@ export async function POST(request: NextRequest) {
       })
       if (recentSpecials) {
         // Reconstruct the same store list that was shown
-        const storeList = await getSpecialsStoreList(recentSpecials.parsedArea, recentSpecials.parsedZip)
+        const storeList = getSpecialsStoreList(recentSpecials.parsedArea, recentSpecials.parsedZip)
         const store = getStoreByIndex(num - 1, storeList)
         if (store) {
           const specials = await fetchStoreSpecials(store)
@@ -484,6 +504,7 @@ export async function POST(request: NextRequest) {
               rawMessage: `__SPECIALS_DETAIL__${store.id}__${body}`,
               parsedCategory: 'specials',
               parsedIntent: 'SEARCH',
+              businessCount: specials.length,
               responseText,
               processedAt: new Date(),
             }
@@ -491,6 +512,38 @@ export async function POST(request: NextRequest) {
           return createTwiMLResponse(responseText)
         }
       }
+    }
+
+    // ── Check for active Torah Class session (DB-based for serverless) ──
+    const torahNumberReply = await handleTorahNumberReply(user.id, trimmed)
+    if (torahNumberReply) {
+      await prisma.query.create({
+        data: { userId: user.id, rawMessage: body, parsedCategory: 'torah_class', parsedIntent: 'INFO', responseText: torahNumberReply, processedAt: new Date() }
+      })
+      return createTwiMLResponse(torahNumberReply)
+    }
+
+    // ── Direct store specials: "Chestnut 11205", "Hatzlacha specials", etc. ──
+    // Users often ask for a store by name instead of first requesting the
+    // SPECIALS menu and replying with a number.
+    const directStore = findDirectSpecialsStore(body)
+    if (directStore) {
+      const specials = await fetchStoreSpecials(directStore)
+      const responseText = formatSpecialsForSMS(directStore, specials)
+      await prisma.query.create({
+        data: {
+          userId: user.id,
+          rawMessage: `__SPECIALS_DETAIL__${directStore.id}__${body}`,
+          parsedCategory: 'specials',
+          parsedZip: body.match(/\b\d{5}\b/)?.[0],
+          parsedArea: directStore.area,
+          parsedIntent: 'SEARCH',
+          businessCount: specials.length,
+          responseText,
+          processedAt: new Date(),
+        }
+      })
+      return createTwiMLResponse(responseText + (isFirstContact ? FIRST_CONTACT_TIP : ''))
     }
 
     // ── Jewish calendar commands: SFIRA / CANDLE / ROSH CHODESH / FAST / BIRKAT LEVANA / ZMAN menu ──
@@ -609,6 +662,19 @@ export async function POST(request: NextRequest) {
     const parsed = fastParsed
       ? { ...fastParsed, city: null, needsMoreInfo: false, missingFields: [] }
       : await timed('OpenAI parseQuery', () => parseQuery(body))
+
+    // Normalize "specials 11205" / "deals Williamsburg" when the fast parser
+    // or AI classifies it as a generic business search. Specials are handled
+    // by their own store-list flow, not by Business category search.
+    if (
+      (parsed.intent === 'search' || parsed.intent === 'unknown') &&
+      parsed.category &&
+      ['specials', 'special', 'deals', 'deal', 'sales', 'sale'].includes(parsed.category.toLowerCase())
+    ) {
+      parsed.intent = 'specials'
+      parsed.category = 'specials'
+    }
+
     console.log(fastParsed ? '⚡ Fast-parsed:' : '🤖 AI-parsed:', parsed)
 
     // Обрабатываем по интенту
@@ -636,7 +702,7 @@ export async function POST(request: NextRequest) {
       case 'specials': {
         // Filter stores by area or ZIP if provided
         const area = parsed.area || (parsed.zipCode ? getAreaByZip(parsed.zipCode) : null)
-        const storeList = await getSpecialsStoreList(area, parsed.zipCode)
+        const storeList = getSpecialsStoreList(area, parsed.zipCode)
         const areaLabel = area || undefined
         responseText = formatStoreListForSMS(storeList, areaLabel)
         // Mark this query so we recognize number replies as store selections
@@ -648,6 +714,7 @@ export async function POST(request: NextRequest) {
             parsedArea: area,
             parsedZip: parsed.zipCode,
             parsedIntent: 'SEARCH',
+            businessCount: storeList.length,
             responseText,
             processedAt: new Date(),
           }
@@ -957,25 +1024,47 @@ function hasPriceSource(store: Store): boolean {
   return Boolean(store.apiBase || store.scrapeUrl || DB_SPECIALS_STORE_IDS.has(store.id))
 }
 
-async function filterStoresWithActiveSpecials(stores: Store[]): Promise<Store[]> {
-  const activeStores: Store[] = []
-  for (const store of stores.filter(hasPriceSource)) {
-    const specials = await fetchStoreSpecials(store)
-    if (specials.length > 0) activeStores.push(store)
-  }
-  return activeStores
+function normalizeStoreLookup(input: string): string {
+  return input.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
-async function getSpecialsStoreList(area: string | null | undefined, zip?: string | null): Promise<Store[]> {
-  if (zip) {
-    const byZip = await filterStoresWithActiveSpecials(getStoresByZip(zip))
-    if (byZip.length > 0) return byZip
+function findDirectSpecialsStore(input: string): Store | null {
+  const normalized = normalizeStoreLookup(input)
+  if (!normalized) return null
+
+  const aliases: Record<string, string[]> = {
+    chestnut: ['chestnut', 'chestnut supermarket'],
+    hatzlacha: ['hatzlacha', 'hatzlacha kosher'],
+    foodoo: ['foodoo', 'foodoo kosher'],
+    satmar_bp: ['satmar meats', 'satmar meat', 'satmar bp', 'satmar boro park'],
+    satmar_wb: ['satmar williamsburg', 'satmar meats williamsburg'],
+    mehadrin: ['mehadrin', 'mehadrin dairy'],
+    gottlieb: ['gottlieb', 'gottliebs', "gottlieb's", 'gottliebs restaurant'],
+    southside: ['southside', 'southside kosher'],
   }
-  if (area) {
-    const filtered = await filterStoresWithActiveSpecials(getStoresByArea(area))
+
+  const zip = input.match(/\b\d{5}\b/)?.[0]
+  const candidates = getAllStores().filter((store) => !zip || store.zips.includes(zip) || normalizeStoreLookup(store.name).includes(normalized))
+
+  for (const store of candidates) {
+    const storeAliases = [store.id, store.name, ...(aliases[store.id] || [])].map(normalizeStoreLookup)
+    if (storeAliases.some((alias) => alias && normalized.includes(alias))) {
+      return store
+    }
+  }
+  return null
+}
+
+function getSpecialsStoreList(area: string | null | undefined, zip?: string | null): Store[] {
+  if (zip) {
+    const filtered = getStoresByZip(zip).filter(hasPriceSource)
     if (filtered.length > 0) return filtered
   }
-  return filterStoresWithActiveSpecials(getAllStores())
+  if (area) {
+    const filtered = getStoresByArea(area).filter(hasPriceSource)
+    if (filtered.length > 0) return filtered
+  }
+  return getAllStores().filter(hasPriceSource)
 }
 
 // ============================================

@@ -6,7 +6,7 @@
 // Supported commands (all case-insensitive):
 //   SEARCH ?   simcha ?   LECHAIM?   specials?
 //   JOBS ?     MINYAN ?   ZMANIM?    GMACH ?
-//   SHIDDUCH?  CHARITY ?  ZIP ?      HELP <cat>
+//   SHIDDUCH?  CHARITY ?  NEWS ?     ZIP ?      HELP <cat>
 //
 // All of these yield the same result:
 //   "SIMCHA ?", "simcha?", "SIMCHA?", "? simcha", "help simcha"
@@ -24,9 +24,9 @@ export type HelpKey =
   | 'gmach_help'
   | 'shidduch_help'
   | 'charity_help'
+  | 'news_help'
   | 'subscribe_help'
   | 'zip_help'
-  | 'torah_help'
 
 // Canonical category → aliases recognised in input.
 // Keep aliases narrow to avoid false positives with SEARCH queries.
@@ -41,9 +41,9 @@ const CATEGORY_ALIASES: Array<{ key: HelpKey; aliases: string[] }> = [
   { key: 'gmach_help', aliases: ['gmach', 'gmah', 'gemach', 'gemachs'] },
   { key: 'shidduch_help', aliases: ['shidduch', 'shidduchim'] },
   { key: 'charity_help', aliases: ['charity', 'tzedaka', 'tzedakah', 'donate', 'donation'] },
+  { key: 'news_help', aliases: ['news', 'jewish news', 'local news'] },
   { key: 'subscribe_help', aliases: ['subscribe', 'sub', 'subs', 'subscription', 'subscriptions', 'alerts', 'notifications'] },
   { key: 'zip_help', aliases: ['zip', 'zipcode', 'zip code'] },
-  { key: 'torah_help', aliases: ['torah', 'shiur', 'shiurim', 'torah class', 'torah classes', 'class'] },
 ]
 
 // Build a map: alias → key
