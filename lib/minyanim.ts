@@ -32,6 +32,8 @@ interface Shul {
 
 type Tefillah = 'shacharis' | 'mincha' | 'maariv' | 'all'
 
+type DisplayMinyanTime = MinyanTime & { type?: string }
+
 let shulsCache: Shul[] | null = null
 
 function loadShuls(): Shul[] {
@@ -152,6 +154,40 @@ export function searchShulByName(name: string): Shul | null {
   return bestShul
 }
 
+function appliesToday(days: string): boolean {
+  const lower = (days || '').toLowerCase()
+  if (!lower || /daily|every day|sunday-friday|sun-friday|sun-fri|monday-friday|mon-friday|mon-fri|weekday/.test(lower)) return true
+  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', timeZone: 'America/New_York' }).toLowerCase()
+  const short = today.slice(0, 3)
+  if (lower.includes(today) || lower.includes(short)) return true
+  if (today === 'sunday' && lower.includes('sunday')) return true
+  return false
+}
+
+function parseClockTimeForToday(time: string): Date | null {
+  const match = (time || '').trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i)
+  if (!match) return null
+  let hour = Number(match[1])
+  const minute = Number(match[2] || '0')
+  const ampm = match[3].toLowerCase()
+  if (ampm === 'pm' && hour !== 12) hour += 12
+  if (ampm === 'am' && hour === 12) hour = 0
+  const local = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }))
+  local.setHours(hour, minute, 0, 0)
+  return local
+}
+
+function upcomingToday(times: DisplayMinyanTime[]): DisplayMinyanTime[] {
+  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }))
+  const runBufferMs = 10 * 60 * 1000
+  const upcoming = times.filter(t => {
+    if (!appliesToday(t.days)) return false
+    const parsed = parseClockTimeForToday(t.time)
+    return parsed ? parsed.getTime() - now.getTime() >= runBufferMs : false
+  })
+  return upcoming.length > 0 ? upcoming : times
+}
+
 // Format minyan times for SMS
 export function formatMinyanForSMS(shuls: Shul[], tefillah: Tefillah): string {
   if (shuls.length === 0) {
@@ -173,7 +209,7 @@ export function formatMinyanForSMS(shuls: Shul[], tefillah: Tefillah): string {
       ? [...(shul.schedule.shacharis || []).map(t => ({ ...t, type: 'Shacharis' })),
          ...(shul.schedule.mincha || []).map(t => ({ ...t, type: 'Mincha' })),
          ...(shul.schedule.maariv || []).map(t => ({ ...t, type: "Ma'ariv" }))]
-      : (shul.schedule[tefillah] || []).map(t => ({ ...t, type: tefillahNames[tefillah] }))
+      : upcomingToday((shul.schedule[tefillah] || []).map(t => ({ ...t, type: tefillahNames[tefillah] })))
 
     if (times.length === 0 && tefillah !== 'all') continue
     if (times.length === 0 && shul.schedule.note) {

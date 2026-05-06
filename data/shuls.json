@@ -657,5 +657,24 @@
       "mincha": [],
       "maariv": []
     }
+  },
+  {
+    "id": "binyan-olem-franklin",
+    "name": "Binyan Olem",
+    "aliases": ["binyan olem", "binyan olam", "binyan olem shul", "68 franklin", "68 franklin ave", "68 franklin avenue", "franklin ave shul", "franklin avenue shul"],
+    "address": "68 Franklin Avenue",
+    "zipCode": "11205",
+    "area": "Clinton Hill / Williamsburg",
+    "contact": null,
+    "phone": null,
+    "email": null,
+    "website": "binyanolem.org",
+    "amenities": [],
+    "schedule": {
+      "shacharis": [],
+      "mincha": [],
+      "maariv": [],
+      "note": "Address verified from Binyan Olem public site. Public minyan schedule not yet verified."
+    }
   }
 ]

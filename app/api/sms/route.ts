@@ -607,14 +607,14 @@ export async function POST(request: NextRequest) {
     }
 
     // ── Minyan / Shul search (before AI parser — fast keyword detection) ──
-    const minyanKeywords = ['mincha', 'minchah', 'shacharis', 'shachrit', 'shachris', 'maariv', 'mariv', 'arvit', 'davening', 'minyan', 'shul', 'שחרית', 'מנחה', 'מעריב', 'שול', 'מנין']
+    const minyanKeywords = ['mincha', 'minchah', 'shacharis', 'shachrit', 'shachris', 'maariv', 'mariv', 'arvit', 'davening', 'minyan', 'minyanim', 'shul', 'shuls', 'synagogue', 'synagogues', 'shtiebel', 'shtibl', 'שחרית', 'מנחה', 'מעריב', 'שול', 'מנין', 'синагога', 'синагоги', 'шул', 'шулы', 'миньян', 'минха', 'маарив']
     const isMinyanQuery = minyanKeywords.some(kw => bodyLower.includes(kw))
 
     if (isMinyanQuery) {
       const tefillah = detectTefillah(body)
 
       // Check if searching by shul name
-      const shulByName = searchShulByName(body.replace(/\d{5}/g, '').replace(/mincha|shacharis|maariv|minyan|davening/gi, '').trim())
+      const shulByName = searchShulByName(body.replace(/\d{5}/g, '').replace(/mincha|shacharis|maariv|minyanim?|davening|shuls?|synagogues?|shtiebel|shtibl|синагоги?|шулы?|миньян|минха|маарив/gi, '').trim())
       if (shulByName) {
         const responseText = formatShulForSMS(shulByName)
         await prisma.query.create({
@@ -629,7 +629,7 @@ export async function POST(request: NextRequest) {
 
       // Try area if no ZIP
       if (shuls.length === 0) {
-        const areaWords = body.replace(/mincha|shacharis|maariv|minyan|davening|shul|שחרית|מנחה|מעריב|שול|מנין/gi, '').trim()
+        const areaWords = body.replace(/mincha|shacharis|maariv|minyanim?|davening|shuls?|synagogues?|shtiebel|shtibl|שחרית|מנחה|מעריב|שול|מנין|синагоги?|шулы?|миньян|минха|маарив/gi, '').trim()
         if (areaWords) {
           const normalizedArea = normalizeArea(areaWords) || normalizeCity(areaWords)
           if (normalizedArea) {
