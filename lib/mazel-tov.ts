@@ -168,11 +168,11 @@ export function parseMazelTovSubmission(body: string): { text: string; type: str
 export type MazelTovMenuIntent = 'list' | 'add_instructions' | null
 
 export function detectMazelTovMenu(body: string): MazelTovMenuIntent {
-  const t = body.trim().toUpperCase()
+  const t = body.trim().toUpperCase().replace(/\s+/g, ' ')
   // Instructions for adding
   if (/^ADD\s*(MAZEL\s*TOV|SIMCHA)$/.test(t)) return 'add_instructions'
-  // View list — exact command without trailing text
-  if (/^(MAZEL\s*TOV|SIMCHA|SIMCHAS|MAZEL)$/.test(t)) return 'list'
+  // View list — allow optional ZIP/area suffix, e.g. "SIMCHA 11213".
+  if (/^(MAZEL\s*TOV|SIMCHA|SIMCHAS|MAZEL)(?:\s+\d{5})?$/.test(t)) return 'list'
   return null
 }
 
