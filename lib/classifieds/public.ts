@@ -194,7 +194,45 @@ export async function listApprovedClassifieds(options: { category?: ClassifiedCa
       createdAt: true,
     },
   })
-  return dedupeClassifieds(rows, limit)
+
+  let results = dedupeClassifieds(rows, limit)
+  if (category === 'jobs' && options.zipCode && ZIP_TO_AREA[options.zipCode] && results.length < limit) {
+    const fallbackRows = await (prisma as any).classifiedItem.findMany({
+      where: {
+        status: 'approved',
+        category: 'jobs',
+        contactPhone: { not: null },
+        NOT: [{ contactPhone: '' }],
+        destinations: { some: { kind: 'connect2kehilla', status: { in: ['approved', 'published'] }, mediaPolicy: 'text_only' } },
+        AND: [
+          { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+          { OR: [{ area: { contains: 'Brooklyn', mode: 'insensitive' } }, { zipCode: { startsWith: '112' } }] },
+        ],
+      },
+      orderBy: [{ sourceMessageAt: 'desc' }, { createdAt: 'desc' }],
+      take: Math.max(limit * 4, 20),
+      select: {
+        id: true,
+        title: true,
+        category: true,
+        publicText: true,
+        contactPhone: true,
+        contactName: true,
+        price: true,
+        area: true,
+        zipCode: true,
+        state: true,
+        sourceMessageAt: true,
+        createdAt: true,
+      },
+    })
+    results = dedupeClassifieds([...results, ...fallbackRows], limit)
+  }
+  return results
+}
+
+function normalizePhone(value: string) {
+  return value.replace(/\D/g, '')
 }
 
 export function formatClassifiedsForSms(items: any[], label = 'Classifieds') {
@@ -204,7 +242,8 @@ export function formatClassifiedsForSms(items: any[], label = 'Classifieds') {
     if (item.area || item.zipCode) lines.push(`Area: ${[item.area, item.zipCode].filter(Boolean).join(' ')}`)
     const text = String(item.publicText || '').replace(/\s+/g, ' ').trim()
     if (text) lines.push(text.length > 220 ? `${text.slice(0, 217)}...` : text)
-    if (item.contactPhone && !text.includes(item.contactPhone)) lines.push(`Phone: ${item.contactPhone}`)
+    const phone = String(item.contactPhone || '')
+    if (phone && !normalizePhone(text).includes(normalizePhone(phone))) lines.push(`Phone: ${phone}`)
     return lines.join('\n')
   })
   return [label, ...blocks].join('\n\n')

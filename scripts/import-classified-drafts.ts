@@ -64,6 +64,15 @@ function asDate(value: string | undefined): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date
 }
 
+function extractPhone(text: string): string | null {
+  const candidates = text.match(/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g) || []
+  const phone = candidates
+    .map(candidate => candidate.replace(/\D/g, ''))
+    .map(digits => digits.length === 10 ? `1${digits}` : digits)
+    .find(digits => digits.length === 11 && digits.startsWith('1'))
+  return phone || null
+}
+
 async function main() {
   const inputPath = process.argv.find(arg => arg.endsWith('.json'))
   const dryRun = process.argv.includes('--dry-run')
@@ -82,7 +91,7 @@ async function main() {
     if (!originalText) continue
 
     const category = draft.category || rule?.category || 'misc'
-    const contactPhone = draft.contactPhone || draft.phone || null
+    const contactPhone = draft.contactPhone || draft.phone || extractPhone(`${draft.publicText || ''}\n${originalText}`)
     const fingerprint = classifiedFingerprint({ text: originalText, category, sourceGroupName, phone: contactPhone })
     const moderationFlags = [...(draft.moderationFlags || [])]
     const globallyRejected = isRejectedByGlobalRules(originalText, rules)
