@@ -124,6 +124,22 @@ function categoryWhere(category: ClassifiedCategory) {
   return category
 }
 
+function dedupeClassifieds(items: any[], limit: number) {
+  const seen = new Set<string>()
+  const unique: any[] = []
+  for (const item of items) {
+    const phone = String(item.contactPhone || '').replace(/\D/g, '')
+    const location = String(item.zipCode || item.area || '').toLowerCase().replace(/\s+/g, ' ').trim()
+    const categoryGroup = item.category === 'resources_assistance_free_food_free_sale' ? 'free_food' : item.category
+    const key = [categoryGroup, phone, location].join('|')
+    if (seen.has(key)) continue
+    seen.add(key)
+    unique.push(item)
+    if (unique.length >= limit) break
+  }
+  return unique
+}
+
 export async function listApprovedClassifieds(options: { category?: ClassifiedCategory, query?: string, area?: string, zipCode?: string, limit?: number } = {}) {
   const category = options.category || 'all'
   const query = options.query?.trim()
@@ -158,10 +174,11 @@ export async function listApprovedClassifieds(options: { category?: ClassifiedCa
     })
   }
 
-  return (prisma as any).classifiedItem.findMany({
+  const limit = options.limit || 10
+  const rows = await (prisma as any).classifiedItem.findMany({
     where,
     orderBy: [{ sourceMessageAt: 'desc' }, { createdAt: 'desc' }],
-    take: options.limit || 10,
+    take: Math.max(limit * 4, 20),
     select: {
       id: true,
       title: true,
@@ -177,6 +194,7 @@ export async function listApprovedClassifieds(options: { category?: ClassifiedCa
       createdAt: true,
     },
   })
+  return dedupeClassifieds(rows, limit)
 }
 
 export function formatClassifiedsForSms(items: any[], label = 'Classifieds') {
