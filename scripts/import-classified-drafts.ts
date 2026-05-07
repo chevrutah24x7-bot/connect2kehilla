@@ -32,6 +32,8 @@ type Draft = {
   publicText?: string
   contactPhone?: string
   phone?: string
+  contactEmail?: string
+  email?: string
   contactName?: string
   price?: string
   area?: string
@@ -73,6 +75,10 @@ function extractPhone(text: string): string | null {
   return phone || null
 }
 
+function extractEmail(text: string): string | null {
+  return text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() || null
+}
+
 async function main() {
   const inputPath = process.argv.find(arg => arg.endsWith('.json'))
   const dryRun = process.argv.includes('--dry-run')
@@ -91,14 +97,16 @@ async function main() {
     if (!originalText) continue
 
     const category = draft.category || rule?.category || 'misc'
-    const contactPhone = draft.contactPhone || draft.phone || extractPhone(`${draft.publicText || ''}\n${originalText}`)
-    const fingerprint = classifiedFingerprint({ text: originalText, category, sourceGroupName, phone: contactPhone })
+    const contactText = `${draft.publicText || ''}\n${originalText}`
+    const contactPhone = draft.contactPhone || draft.phone || extractPhone(contactText)
+    const contactEmail = draft.contactEmail || draft.email || extractEmail(contactText)
+    const fingerprint = classifiedFingerprint({ text: originalText, category, sourceGroupName, phone: contactPhone || contactEmail })
     const moderationFlags = [...(draft.moderationFlags || [])]
     const globallyRejected = isRejectedByGlobalRules(originalText, rules)
-    const missingPhone = !contactPhone
-    const unclear = originalText.replace(/\s+/g, ' ').trim().length < 25 && missingPhone
+    const missingContact = !contactPhone && !contactEmail
+    const unclear = originalText.replace(/\s+/g, ' ').trim().length < 25 && missingContact
     if (globallyRejected) moderationFlags.push('global_reject_keyword')
-    if (missingPhone) moderationFlags.push('auto_reject_missing_phone')
+    if (missingContact) moderationFlags.push('auto_reject_missing_contact')
     if (unclear) moderationFlags.push('auto_reject_unclear')
 
     if (dryRun) {
@@ -110,7 +118,7 @@ async function main() {
         // Dry-run should still validate files before the classifieds tables are migrated.
       }
       if (existing) duplicates += 1
-      else if (globallyRejected || missingPhone || unclear) rejected += 1
+      else if (globallyRejected || missingContact || unclear) rejected += 1
       else created += 1
       continue
     }
@@ -158,6 +166,7 @@ async function main() {
         originalText,
         publicText: draft.publicText || originalText,
         contactPhone,
+        contactEmail,
         contactName: draft.contactName,
         price: draft.price,
         area: draft.area || draft.location || rule?.locationDefault,
@@ -165,13 +174,13 @@ async function main() {
         state: draft.state || rule?.state,
         language: draft.language,
         contentFingerprint: fingerprint,
-        status: globallyRejected || missingPhone || unclear ? 'rejected' : 'approved',
+        status: globallyRejected || missingContact || unclear ? 'rejected' : 'approved',
         reviewMode: false,
         moderationFlags,
         rejectionReason: globallyRejected
           ? 'Rejected by global classified group rules'
-          : missingPhone
-            ? 'Rejected: missing phone number'
+          : missingContact
+            ? 'Rejected: missing phone or email'
             : unclear
               ? 'Rejected as unclear/insufficient details'
               : undefined,
@@ -193,8 +202,8 @@ async function main() {
         },
         destinations: {
           create: [
-            { kind: 'connect2kehilla', status: globallyRejected || missingPhone || unclear ? 'skipped' : 'approved', mediaPolicy: 'text_only', destinationKey: 'sms' },
-            { kind: 'crown_heights_groups', status: globallyRejected || missingPhone || unclear ? 'skipped' : 'approved', mediaPolicy: 'media_after_review', destinationKey: 'whatsapp' },
+            { kind: 'connect2kehilla', status: globallyRejected || missingContact || unclear ? 'skipped' : 'approved', mediaPolicy: 'text_only', destinationKey: 'sms' },
+            { kind: 'crown_heights_groups', status: globallyRejected || missingContact || unclear ? 'skipped' : 'approved', mediaPolicy: 'media_after_review', destinationKey: 'whatsapp' },
           ],
         },
         events: {

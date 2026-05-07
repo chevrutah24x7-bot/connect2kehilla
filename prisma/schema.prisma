@@ -316,6 +316,7 @@ model ClassifiedItem {
   originalText       String
   publicText         String? // Connect2Kehilla output: text-only, no public photos
   contactPhone       String?
+  contactEmail       String?
   contactName        String?
   price              String?
   area               String?

@@ -39,6 +39,7 @@ CREATE TABLE "ClassifiedItem" (
     "originalText" TEXT NOT NULL,
     "publicText" TEXT,
     "contactPhone" TEXT,
+    "contactEmail" TEXT,
     "contactName" TEXT,
     "price" TEXT,
     "area" TEXT,

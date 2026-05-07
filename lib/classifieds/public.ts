@@ -129,9 +129,10 @@ function dedupeClassifieds(items: any[], limit: number) {
   const unique: any[] = []
   for (const item of items) {
     const phone = String(item.contactPhone || '').replace(/\D/g, '')
+    const email = String(item.contactEmail || '').toLowerCase().trim()
     const location = String(item.zipCode || item.area || '').toLowerCase().replace(/\s+/g, ' ').trim()
     const categoryGroup = item.category === 'resources_assistance_free_food_free_sale' ? 'free_food' : item.category
-    const key = [categoryGroup, phone, location].join('|')
+    const key = [categoryGroup, phone || email, location].join('|')
     if (seen.has(key)) continue
     seen.add(key)
     unique.push(item)
@@ -146,10 +147,12 @@ export async function listApprovedClassifieds(options: { category?: ClassifiedCa
   const now = new Date()
   const where: any = {
     status: 'approved',
-    contactPhone: { not: null },
-    NOT: [{ contactPhone: '' }],
     destinations: { some: { kind: 'connect2kehilla', status: { in: ['approved', 'published'] }, mediaPolicy: 'text_only' } },
-    AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }],
+    AND: [
+      { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+      { OR: [{ contactPhone: { not: null } }, { contactEmail: { not: null } }] },
+      { OR: [{ contactPhone: { not: '' } }, { contactEmail: { not: '' } }] },
+    ],
   }
   const cat = categoryWhere(category)
   if (cat) where.category = cat
@@ -170,6 +173,7 @@ export async function listApprovedClassifieds(options: { category?: ClassifiedCa
         { area: { contains: query, mode: 'insensitive' } },
         { zipCode: { contains: query, mode: 'insensitive' } },
         { contactPhone: { contains: query } },
+        { contactEmail: { contains: query, mode: 'insensitive' } },
       ],
     })
   }
@@ -185,6 +189,7 @@ export async function listApprovedClassifieds(options: { category?: ClassifiedCa
       category: true,
       publicText: true,
       contactPhone: true,
+      contactEmail: true,
       contactName: true,
       price: true,
       area: true,
@@ -201,11 +206,11 @@ export async function listApprovedClassifieds(options: { category?: ClassifiedCa
       where: {
         status: 'approved',
         category: 'jobs',
-        contactPhone: { not: null },
-        NOT: [{ contactPhone: '' }],
         destinations: { some: { kind: 'connect2kehilla', status: { in: ['approved', 'published'] }, mediaPolicy: 'text_only' } },
         AND: [
           { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+          { OR: [{ contactPhone: { not: null } }, { contactEmail: { not: null } }] },
+          { OR: [{ contactPhone: { not: '' } }, { contactEmail: { not: '' } }] },
           { OR: [{ area: { contains: 'Brooklyn', mode: 'insensitive' } }, { zipCode: { startsWith: '112' } }] },
         ],
       },
@@ -217,6 +222,7 @@ export async function listApprovedClassifieds(options: { category?: ClassifiedCa
         category: true,
         publicText: true,
         contactPhone: true,
+        contactEmail: true,
         contactName: true,
         price: true,
         area: true,
@@ -235,6 +241,10 @@ function normalizePhone(value: string) {
   return value.replace(/\D/g, '')
 }
 
+function normalizeEmail(value: string) {
+  return value.toLowerCase().trim()
+}
+
 export function formatClassifiedsForSms(items: any[], label = 'Classifieds') {
   if (!items.length) return `${label}\n\nNo current approved listings found yet.`
   const blocks = items.slice(0, 5).map((item, i) => {
@@ -244,6 +254,8 @@ export function formatClassifiedsForSms(items: any[], label = 'Classifieds') {
     if (text) lines.push(text.length > 220 ? `${text.slice(0, 217)}...` : text)
     const phone = String(item.contactPhone || '')
     if (phone && !normalizePhone(text).includes(normalizePhone(phone))) lines.push(`Phone: ${phone}`)
+    const email = String(item.contactEmail || '')
+    if (email && !normalizeEmail(text).includes(normalizeEmail(email))) lines.push(`Email: ${email}`)
     return lines.join('\n')
   })
   return [label, ...blocks].join('\n\n')
