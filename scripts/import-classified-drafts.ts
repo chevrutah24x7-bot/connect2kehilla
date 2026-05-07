@@ -86,9 +86,10 @@ async function main() {
     const fingerprint = classifiedFingerprint({ text: originalText, category, sourceGroupName, phone: contactPhone })
     const moderationFlags = [...(draft.moderationFlags || [])]
     const globallyRejected = isRejectedByGlobalRules(originalText, rules)
-    const hasContact = Boolean(contactPhone || draft.contactName || /https?:\/\/|wa\.me\//i.test(originalText))
-    const unclear = originalText.replace(/\s+/g, ' ').trim().length < 25 && !hasContact
+    const missingPhone = !contactPhone
+    const unclear = originalText.replace(/\s+/g, ' ').trim().length < 25 && missingPhone
     if (globallyRejected) moderationFlags.push('global_reject_keyword')
+    if (missingPhone) moderationFlags.push('auto_reject_missing_phone')
     if (unclear) moderationFlags.push('auto_reject_unclear')
 
     if (dryRun) {
@@ -100,7 +101,7 @@ async function main() {
         // Dry-run should still validate files before the classifieds tables are migrated.
       }
       if (existing) duplicates += 1
-      else if (globallyRejected) rejected += 1
+      else if (globallyRejected || missingPhone || unclear) rejected += 1
       else created += 1
       continue
     }
@@ -155,10 +156,16 @@ async function main() {
         state: draft.state || rule?.state,
         language: draft.language,
         contentFingerprint: fingerprint,
-        status: globallyRejected || unclear ? 'rejected' : 'approved',
+        status: globallyRejected || missingPhone || unclear ? 'rejected' : 'approved',
         reviewMode: false,
         moderationFlags,
-        rejectionReason: globallyRejected ? 'Rejected by global classified group rules' : unclear ? 'Rejected as unclear/insufficient details' : undefined,
+        rejectionReason: globallyRejected
+          ? 'Rejected by global classified group rules'
+          : missingPhone
+            ? 'Rejected: missing phone number'
+            : unclear
+              ? 'Rejected as unclear/insufficient details'
+              : undefined,
         expiresAt: asDate(draft.expiresAt),
         rawPayload: draft,
         media: {
@@ -177,8 +184,8 @@ async function main() {
         },
         destinations: {
           create: [
-            { kind: 'connect2kehilla', status: globallyRejected || unclear ? 'skipped' : 'approved', mediaPolicy: 'text_only', destinationKey: 'sms' },
-            { kind: 'crown_heights_groups', status: globallyRejected || unclear ? 'skipped' : 'approved', mediaPolicy: 'media_after_review', destinationKey: 'whatsapp' },
+            { kind: 'connect2kehilla', status: globallyRejected || missingPhone || unclear ? 'skipped' : 'approved', mediaPolicy: 'text_only', destinationKey: 'sms' },
+            { kind: 'crown_heights_groups', status: globallyRejected || missingPhone || unclear ? 'skipped' : 'approved', mediaPolicy: 'media_after_review', destinationKey: 'whatsapp' },
           ],
         },
         events: {

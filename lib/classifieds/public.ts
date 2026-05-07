@@ -130,6 +130,8 @@ export async function listApprovedClassifieds(options: { category?: ClassifiedCa
   const now = new Date()
   const where: any = {
     status: 'approved',
+    contactPhone: { not: null },
+    NOT: [{ contactPhone: '' }],
     destinations: { some: { kind: 'connect2kehilla', status: { in: ['approved', 'published'] }, mediaPolicy: 'text_only' } },
     AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }],
   }
