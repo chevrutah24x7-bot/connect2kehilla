@@ -5,106 +5,105 @@
 import { useEffect, useState } from 'react'
 import WhitepaperDownload from '@/components/WhitepaperDownload'
 
-// SMS conversation that plays on the phone mockup
-const SMS_CONVERSATION = [
-  { type: 'sent', text: 'plumber 11205', delay: 1000 },
-  { type: 'received', text: 'Found 3 plumber:\n\n1. Goldstein Plumbing\n   📞 718-555-1234\n   📍 Williamsburg', delay: 2000 },
-  { type: 'sent', text: 'specials', delay: 4000 },
-  { type: 'received', text: '🏷 Kosher Store Specials:\n1. Rosemary Kosher\n2. KosherTown\n3. Empire Kosher\n\nReply 1-3 for deals', delay: 2500 },
-  { type: 'sent', text: '1', delay: 2000 },
-  { type: 'received', text: '🏷 Rosemary Kosher Specials:\n• Coca Cola 2L $1.99\n• Bamba $0.99\n• Grape Juice $4.99', delay: 2500 },
-  { type: 'sent', text: 'rent a car', delay: 3000 },
-  { type: 'received', text: 'Found 3 car rentals:\n\n1. Rent Smart Car\n   📞 718-948-0101\n2. Swefy Rent A Car\n   📞 718-963-1200', delay: 2000 },
-]
+type IconName =
+  | 'message'
+  | 'search'
+  | 'phone'
+  | 'briefcase'
+  | 'clock'
+  | 'store'
+  | 'wrench'
+  | 'shield'
+  | 'chart'
+  | 'star'
+  | 'mail'
+  | 'help'
+  | 'dollar'
+  | 'users'
+
+function Icon({ name, className = 'h-5 w-5' }: { name: IconName; className?: string }) {
+  const common = {
+    className,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.8,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  }
+
+  const paths: Record<IconName, JSX.Element> = {
+    message: <><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" /><path d="M8 9h8M8 13h5" /></>,
+    search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,
+    phone: <><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L8 9.6a16 16 0 0 0 6.4 6.4l1.2-1.2a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2z" /></>,
+    briefcase: <><path d="M10 6V5a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v1" /><rect x="3" y="6" width="18" height="14" rx="2" /><path d="M3 12h18" /></>,
+    clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+    store: <><path d="M4 10h16l-1.4-6H5.4L4 10z" /><path d="M5 10v9h14v-9" /><path d="M9 19v-5h6v5" /></>,
+    wrench: <><path d="M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5l-2.4 2.4-3-3 2.4-2.4z" /></>,
+    shield: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-5" /></>,
+    chart: <><path d="M4 19V5" /><path d="M4 19h16" /><rect x="7" y="11" width="3" height="5" rx="1" /><rect x="12" y="8" width="3" height="8" rx="1" /><rect x="17" y="5" width="3" height="11" rx="1" /></>,
+    star: <><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3z" /></>,
+    mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
+    help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.7 2.7 0 0 1 5.1 1.3c0 1.8-2.6 2-2.6 3.7" /><path d="M12 17h.01" /></>,
+    dollar: <><path d="M12 2v20" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6" /></>,
+    users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.9" /><path d="M16 3.1a4 4 0 0 1 0 7.8" /></>,
+  }
+
+  return <svg {...common}>{paths[name]}</svg>
+}
 
 function PhoneMockup() {
-  const [messages, setMessages] = useState<typeof SMS_CONVERSATION>([])
-  const [currentIdx, setCurrentIdx] = useState(0)
-
-  useEffect(() => {
-    if (currentIdx >= SMS_CONVERSATION.length) {
-      // Reset after pause
-      const t = setTimeout(() => { setMessages([]); setCurrentIdx(0) }, 5000)
-      return () => clearTimeout(t)
-    }
-    const msg = SMS_CONVERSATION[currentIdx]
-    const t = setTimeout(() => {
-      setMessages(prev => [...prev, msg])
-      setCurrentIdx(prev => prev + 1)
-    }, msg.delay)
-    return () => clearTimeout(t)
-  }, [currentIdx])
-
   return (
-    <div className="relative mx-auto" style={{ width: '240px' }}>
-      {/* Flip phone — top screen part */}
-      <div className="rounded-t-[28px] bg-gray-800 border-2 border-gray-600 shadow-2xl overflow-hidden" style={{ borderBottom: 'none' }}>
-        {/* Hinge line */}
-        <div className="h-1 bg-gray-600" />
-        {/* Small screen area */}
-        <div className="mx-3 mt-2 mb-1 rounded-lg bg-black overflow-hidden" style={{ height: '320px' }}>
-          {/* Status bar */}
-          <div className="flex justify-between items-center px-2 py-1 text-white text-[9px] bg-gray-900">
-            <span>📶</span>
-            <span className="font-bold text-emerald-400">Connect2Kehilla</span>
-            <span>🔋</span>
-          </div>
-          {/* Header */}
-          <div className="bg-emerald-700 px-2 py-1 text-center">
-            <p className="text-white font-bold text-[11px]">(888) 516-3399</p>
-          </div>
-          {/* Messages */}
-          <div className="px-1.5 py-1 space-y-1 overflow-hidden" style={{ height: '270px' }}>
-            {messages.slice(-6).map((msg, i) => (
-              <div key={i} className={`flex ${msg.type === 'sent' ? 'justify-end' : 'justify-start'}`}
-                   style={{ animation: 'slide-up 0.3s ease-out' }}>
-                <div className={`max-w-[88%] px-2 py-1 rounded-lg text-[10px] leading-tight whitespace-pre-line ${
-                  msg.type === 'sent'
-                    ? 'bg-emerald-600 text-white rounded-br-none'
-                    : 'bg-gray-800 text-gray-200 rounded-bl-none border border-gray-700'
-                }`}>
-                  {msg.text}
-                </div>
-              </div>
-            ))}
-            {currentIdx < SMS_CONVERSATION.length && messages.length > 0 && (
-              <div className="flex justify-start">
-                <div className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-gray-400 text-[10px]">
-                  <span className="animate-pulse">●●●</span>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="h-2" />
-      </div>
-
-      {/* Hinge */}
-      <div className="h-3 bg-gray-700 border-x-2 border-gray-600 flex items-center justify-center">
-        <div className="w-16 h-1 bg-gray-500 rounded-full" />
-      </div>
-
-      {/* Keypad */}
-      <div className="rounded-b-[28px] bg-gray-800 border-2 border-gray-600 border-t-0 px-4 py-3 shadow-2xl">
-        {/* D-pad */}
-        <div className="flex justify-center mb-2">
-          <div className="w-14 h-14 rounded-full bg-gray-700 border-2 border-gray-600 flex items-center justify-center">
-            <div className="w-3 h-3 rounded-full bg-gray-500" />
-          </div>
-        </div>
-        {/* Number keys */}
-        <div className="grid grid-cols-3 gap-1.5">
-          {['1','2 ABC','3 DEF','4 GHI','5 JKL','6 MNO','7 PQRS','8 TUV','9 WXYZ','* +','0','#'].map((key, i) => (
-            <div key={i} className="bg-gray-700 hover:bg-gray-600 rounded-lg py-1.5 text-center cursor-default transition">
-              <span className="text-white text-xs font-bold">{key.split(' ')[0]}</span>
-              {key.split(' ')[1] && <span className="text-gray-400 text-[7px] block">{key.split(' ')[1]}</span>}
+    <div className="phone-wrap relative mx-auto w-[230px] sm:w-[260px]" aria-label="Kosher phone SMS example showing Connect2Kehilla menu interaction">
+      <div className="absolute -inset-6 rounded-[3rem] bg-emerald-400/20 blur-3xl" aria-hidden="true" />
+      <div className="relative rounded-[2.25rem] border border-slate-600 bg-slate-950 p-3 shadow-2xl shadow-slate-950/40">
+        <div className="rounded-[1.8rem] border border-slate-700 bg-slate-900 p-2">
+          <div className="overflow-hidden rounded-[1.35rem] border border-slate-700 bg-black">
+            <div className="flex items-center justify-between bg-slate-950 px-3 py-2 text-[10px] font-semibold text-slate-300">
+              <span>SMS</span>
+              <span className="text-emerald-300">Connect2Kehilla</span>
+              <span>100%</span>
             </div>
-          ))}
+            <div className="border-y border-emerald-500/30 bg-emerald-700 px-3 py-2 text-center text-xs font-black text-white">
+              (888) 516-3399
+            </div>
+            <div className="space-y-2 bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.12),_transparent_40%),#030712] p-3 text-[11px] leading-snug text-white">
+              <div className="ml-auto max-w-[72%] rounded-2xl rounded-br-sm bg-emerald-500 px-3 py-2 font-bold shadow-lg shadow-emerald-950/30 phone-message-one">
+                MENU
+              </div>
+              <div className="max-w-[90%] rounded-2xl rounded-bl-sm border border-slate-700 bg-slate-800 px-3 py-2 text-slate-100 phone-message-two">
+                <p className="mb-1 font-bold text-emerald-200">Connect2Kehilla Menu:</p>
+                <p className="whitespace-pre-line font-mono text-[10px] text-slate-200">{`1. Business Search\n2. Store Specials\n3. Minyan Times\n4. Jobs\n5. Zmanim\nReply with number or keyword.`}</p>
+              </div>
+              <div className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-emerald-500 px-3 py-2 font-bold phone-message-three">
+                plumber 11205
+              </div>
+              <div className="max-w-[88%] rounded-2xl rounded-bl-sm border border-slate-700 bg-slate-800 px-3 py-2 text-slate-200 phone-message-four">
+                Found local options. Reply with a number to call or get details.
+              </div>
+            </div>
+          </div>
+          <div className="mx-auto my-3 h-2 w-24 rounded-full bg-slate-700" />
+          <div className="grid grid-cols-3 gap-2 px-2 pb-2 text-center text-[11px] font-bold text-slate-200">
+            {['1','2 ABC','3 DEF','4 GHI','5 JKL','6 MNO','7 PQRS','8 TUV','9 WXYZ','*','0','#'].map((key) => (
+              <div key={key} className="rounded-xl border border-slate-700 bg-slate-800 py-2 shadow-inner shadow-black/20">{key}</div>
+            ))}
+          </div>
         </div>
       </div>
     </div>
   )
 }
+
+const navLinks = [
+  { href: '/services', label: 'Our Service' },
+  { href: '/research', label: 'Research' },
+  { href: '/investors', label: 'Investors' },
+  { href: '/faq', label: 'FAQ' },
+  { href: '/pricing', label: 'Pricing' },
+  { href: '/add-business', label: 'Add Business' },
+]
 
 export default function Home() {
   const [counts, setCounts] = useState<{ businesses: number; shuls: number; total: number } | null>(null)
@@ -118,119 +117,89 @@ export default function Home() {
   const totalLabel = counts ? counts.total.toLocaleString() : '9,000'
 
   return (
-    <main id="main-content" className="min-h-screen bg-white">
-      <style>{`
-        @keyframes pulse-green { 0%,100%{box-shadow:0 0 0 0 rgba(5,150,105,0.4)} 70%{box-shadow:0 0 0 15px rgba(5,150,105,0)} }
-        @keyframes slide-up { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
-        .pulse-btn { animation: pulse-green 2s infinite; }
-      `}</style>
-
-      {/* ═══ TOP NAVIGATION ═══ */}
-      <nav className="bg-gray-900 border-b border-gray-800 sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-          <a href="/" className="text-white font-black text-xl">Connect<span className="text-emerald-500">2</span>Kehilla</a>
-          <div className="hidden md:flex gap-6 text-sm">
-            <a href="/services" className="text-gray-300 hover:text-white transition">📱 Our Service</a>
-            <a href="/research" className="text-gray-300 hover:text-white transition">📊 Research</a>
-            <a href="/investors" className="text-gray-300 hover:text-white transition">💼 For Investors</a>
-            <a href="/faq" className="text-gray-300 hover:text-white transition">❓ FAQ</a>
-            <a href="/pricing" className="text-gray-300 hover:text-white transition">💰 Pricing</a>
-            <a href="/add-business" className="text-gray-300 hover:text-white transition">🏪 Add Business</a>
+    <main id="main-content" className="min-h-screen bg-[var(--c2k-muted)] text-slate-900">
+      {/* TOP NAVIGATION */}
+      <nav className="sticky top-0 z-50 border-b border-white/10 bg-slate-950/95 backdrop-blur supports-[backdrop-filter]:bg-slate-950/85">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <a href="/" className="min-h-11 rounded-lg pr-2 text-xl font-black tracking-tight text-white focus-visible:outline-emerald-300">
+            Connect<span className="text-emerald-400">2</span>Kehilla
+          </a>
+          <div className="hidden items-center gap-1 lg:flex">
+            {navLinks.map(link => (
+              <a key={link.href} href={link.href} className="rounded-full px-3 py-2 text-sm font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white">
+                {link.label}
+              </a>
+            ))}
           </div>
-          <a href="sms:+18885163399" className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-bold">📱 Text Us</a>
+          <a href="sms:+18885163399" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-emerald-500 px-4 py-2 text-sm font-black text-white shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-400">
+            <Icon name="message" className="h-4 w-4" /> Text Us
+          </a>
         </div>
-        {/* Mobile nav */}
-        <div className="md:hidden border-t border-gray-800 px-4 py-2 flex flex-wrap gap-3 text-xs">
-          <a href="/services" className="text-gray-300">Our Service</a>
-          <a href="/research" className="text-gray-300">Research</a>
-          <a href="/investors" className="text-gray-300">Investors</a>
-          <a href="/faq" className="text-gray-300">FAQ</a>
-          <a href="/pricing" className="text-gray-300">Pricing</a>
-          <a href="/add-business" className="text-gray-300">Add Business</a>
+        <div className="border-t border-white/10 px-4 py-2 lg:hidden">
+          <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto pb-1 text-sm">
+            {navLinks.map(link => (
+              <a key={link.href} href={link.href} className="shrink-0 rounded-full border border-white/10 px-3 py-2 font-semibold text-slate-300">
+                {link.label}
+              </a>
+            ))}
+          </div>
         </div>
       </nav>
 
-      {/* ═══ HERO — Dark gradient with phone image ═══ */}
-      <section className="relative overflow-hidden" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e3a5f 40%, #1e4d6e 100%)' }}>
-        {/* Decorative circles */}
-        <div className="absolute top-[-100px] right-[-100px] w-[400px] h-[400px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(5,150,105,0.15) 0%, transparent 70%)' }} />
-        <div className="absolute bottom-[-50px] left-[-50px] w-[300px] h-[300px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(201,162,39,0.1) 0%, transparent 70%)' }} />
-
-        <div className="max-w-6xl mx-auto px-4 py-12 md:py-16">
-          <div className="grid md:grid-cols-2 gap-8 items-center">
-            {/* Left — Text */}
-            <div className="text-center md:text-left slide-up">
-              <div className="inline-block bg-emerald-500/20 border border-emerald-500/40 rounded-full px-4 py-1.5 mb-6">
-                <span className="text-emerald-400 font-semibold text-sm tracking-wide">📱 KOSHER PHONE SERVICE</span>
-              </div>
-
-              <h1 className="text-4xl md:text-6xl font-black text-white mb-4 leading-tight">
-                Connect<span style={{ color: '#059669' }}>2</span>Kehilla
-              </h1>
-
-              <p className="text-xl md:text-2xl text-blue-200 mb-2 font-light">
-                The Community Directory That Works
-              </p>
-              <p className="text-2xl md:text-3xl font-bold mb-8" style={{ color: '#C9A227' }}>
-                WITHOUT Internet!
-              </p>
-
-              <p className="text-blue-300 text-lg mb-8 max-w-md mx-auto md:mx-0">
-                {businessesLabel}+ businesses at your fingertips. Just send a text — no apps, no internet, no smartphone needed.
-              </p>
-
-              {/* Phone number CTA */}
-              <a href="sms:+18885163399" className="inline-block pulse-btn" style={{ background: 'linear-gradient(135deg, #059669, #047857)', padding: '16px 40px', borderRadius: '16px', textDecoration: 'none' }}>
-                <p className="text-emerald-200 text-xs uppercase tracking-widest mb-1 text-center">Text Us Now</p>
-                <p className="text-white text-3xl md:text-4xl font-black text-center">(888) 516-3399</p>
+      {/* HERO */}
+      <section className="relative overflow-hidden bg-[linear-gradient(135deg,#0f172a_0%,#102a43_48%,#064e3b_100%)]">
+        <div className="absolute right-[-8rem] top-[-8rem] h-96 w-96 rounded-full bg-emerald-400/20 blur-3xl" aria-hidden="true" />
+        <div className="absolute bottom-[-10rem] left-[-8rem] h-96 w-96 rounded-full bg-amber-300/10 blur-3xl" aria-hidden="true" />
+        <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.1fr_0.9fr] md:items-center md:py-16 lg:py-20">
+          <div className="max-w-2xl text-center md:text-left">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-4 py-2 text-sm font-black uppercase tracking-[0.18em] text-emerald-200">
+              <Icon name="shield" className="h-4 w-4" /> Kosher phone compatible
+            </div>
+            <h1 className="text-4xl font-black leading-[1.02] tracking-tight text-white sm:text-5xl lg:text-7xl">
+              The kehilla directory that works without internet.
+            </h1>
+            <p className="mt-5 text-lg leading-8 text-slate-200 sm:text-xl">
+              Search {businessesLabel}+ businesses, store specials, minyan times, jobs, and zmanim by simple SMS — no app, browser, or smartphone needed.
+            </p>
+            <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row md:items-start">
+              <a href="sms:+18885163399" aria-label="Send SMS to Connect2Kehilla at (888) 516-3399" className="pulse-btn inline-flex min-h-14 w-full items-center justify-center rounded-2xl bg-emerald-500 px-7 py-4 text-lg font-black text-white shadow-xl shadow-emerald-950/30 transition hover:bg-emerald-400 sm:w-auto">
+                Text (888) 516-3399
               </a>
-
-              <p className="text-blue-400 text-sm mt-4">🌐 English • עברית • אידיש</p>
+              <a href="tel:+18885163399" className="inline-flex min-h-14 w-full items-center justify-center rounded-2xl border border-white/20 bg-white/10 px-7 py-4 text-lg font-black text-white transition hover:bg-white/15 sm:w-auto">
+                Call the number
+              </a>
             </div>
-
-            {/* Right — Animated Kosher Phone */}
-            <div className="flex justify-center">
-              <PhoneMockup />
-            </div>
+            <p className="mt-4 text-sm font-semibold text-slate-300">English • עברית • אידיש</p>
+          </div>
+          <div className="flex justify-center md:justify-end">
+            <PhoneMockup />
           </div>
         </div>
       </section>
 
-      {/* ═══ QUICK LINKS ═══ */}
-      <section className="py-10 px-4 bg-white border-b border-gray-100">
-        <div className="max-w-5xl mx-auto">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            <a href="/faq" className="bg-gradient-to-br from-blue-50 to-white border-2 border-blue-100 rounded-xl p-4 hover:border-blue-400 hover:shadow-lg transition text-center">
-              <div className="text-3xl mb-2">❓</div>
-              <div className="font-bold text-gray-800 text-sm">FAQ</div>
-              <div className="text-xs text-gray-500 mt-1">How to use</div>
+      {/* QUICK LINKS */}
+      <section className="border-b border-slate-200 bg-white px-4 py-8 sm:px-6">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 md:grid-cols-5">
+          {[
+            { href: '/faq', icon: 'help' as IconName, title: 'FAQ', desc: 'How to use' },
+            { href: '/pricing', icon: 'dollar' as IconName, title: 'Pricing', desc: '5 plans' },
+            { href: '/jobs', icon: 'briefcase' as IconName, title: 'Jobs Board', desc: 'Hire & work' },
+            { href: '/add-business', icon: 'store' as IconName, title: 'Add Business', desc: 'Store/office' },
+            { href: '/add-service', icon: 'wrench' as IconName, title: 'Add Service', desc: 'Individual' },
+          ].map(item => (
+            <a key={item.href} href={item.href} className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg">
+              <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white">
+                <Icon name={item.icon} />
+              </div>
+              <div className="font-black text-slate-900">{item.title}</div>
+              <div className="mt-1 text-sm text-slate-500">{item.desc}</div>
             </a>
-            <a href="/pricing" className="bg-gradient-to-br from-yellow-50 to-white border-2 border-yellow-100 rounded-xl p-4 hover:border-yellow-400 hover:shadow-lg transition text-center">
-              <div className="text-3xl mb-2">💰</div>
-              <div className="font-bold text-gray-800 text-sm">Pricing</div>
-              <div className="text-xs text-gray-500 mt-1">5 plans</div>
-            </a>
-            <a href="/jobs" className="bg-gradient-to-br from-purple-50 to-white border-2 border-purple-100 rounded-xl p-4 hover:border-purple-400 hover:shadow-lg transition text-center">
-              <div className="text-3xl mb-2">📋</div>
-              <div className="font-bold text-gray-800 text-sm">Jobs Board</div>
-              <div className="text-xs text-gray-500 mt-1">Hire & work</div>
-            </a>
-            <a href="/add-business" className="bg-gradient-to-br from-emerald-50 to-white border-2 border-emerald-100 rounded-xl p-4 hover:border-emerald-400 hover:shadow-lg transition text-center">
-              <div className="text-3xl mb-2">🏪</div>
-              <div className="font-bold text-gray-800 text-sm">Add Business</div>
-              <div className="text-xs text-gray-500 mt-1">Store/Office</div>
-            </a>
-            <a href="/add-service" className="bg-gradient-to-br from-orange-50 to-white border-2 border-orange-100 rounded-xl p-4 hover:border-orange-400 hover:shadow-lg transition text-center">
-              <div className="text-3xl mb-2">🔧</div>
-              <div className="font-bold text-gray-800 text-sm">Add Service</div>
-              <div className="text-xs text-gray-500 mt-1">Individual</div>
-            </a>
-          </div>
+          ))}
         </div>
       </section>
 
-      {/* ═══ RABBINICAL APPROVAL ═══ */}
-      <section className="py-12 px-4 bg-gradient-to-br from-stone-50 to-amber-50 border-y-2 border-amber-200" aria-labelledby="rabbinical-approval-heading">
+      {/* RABBINICAL APPROVAL */}
+      <section className="px-4 py-14 sm:px-6" aria-labelledby="rabbinical-approval-heading">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -255,137 +224,124 @@ export default function Home() {
             }),
           }}
         />
-        <div className="max-w-4xl mx-auto">
-          <div className="bg-white rounded-2xl shadow-md border border-amber-200 overflow-hidden">
-            <div className="bg-gradient-to-r from-amber-700 to-amber-800 text-white px-6 py-3 flex items-center justify-center gap-2">
-              <span className="text-2xl" aria-hidden="true">🕍</span>
-              <h2 id="rabbinical-approval-heading" className="text-lg md:text-xl font-bold tracking-wide uppercase">
-                Rabbinical Approval
-              </h2>
-              <span className="text-2xl" aria-hidden="true">🕍</span>
+        <div className="mx-auto max-w-5xl overflow-hidden rounded-[2rem] border border-amber-200 bg-white shadow-xl shadow-amber-950/5">
+          <div className="grid gap-0 md:grid-cols-[0.9fr_1.4fr]">
+            <div className="bg-[linear-gradient(135deg,#92400e,#b7791f)] p-8 text-white">
+              <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15">
+                <Icon name="shield" className="h-7 w-7" />
+              </div>
+              <p className="text-sm font-black uppercase tracking-[0.22em] text-amber-100">Community trust</p>
+              <h2 id="rabbinical-approval-heading" className="mt-3 text-3xl font-black tracking-tight">Rabbinical Approval</h2>
             </div>
-            <div className="p-6 md:p-8 text-center">
-              <p className="text-gray-800 text-lg md:text-xl leading-relaxed font-medium">
-                Connect2Kehilla is proud to be recognized by the{' '}
-                <strong className="text-amber-900">Beis Din of Crown Heights</strong>{' '}
-                as a valuable and appropriate service for the community.
+            <div className="p-7 md:p-10">
+              <p className="text-lg font-semibold leading-8 text-slate-800 md:text-xl">
+                Connect2Kehilla is proud to be recognized by the <strong className="text-amber-900">Beis Din of Crown Heights</strong> as a valuable and appropriate service for the community.
               </p>
-              <p className="text-gray-700 mt-3 text-base md:text-lg">
+              <p className="mt-4 text-base leading-7 text-slate-600 md:text-lg">
                 We maintain the highest standards of technology use as outlined by our Rabbonim.
               </p>
-              <p className="text-xs text-gray-500 mt-6 italic">
-                Official signed certificate to be displayed here once received.
-              </p>
+              <p className="mt-6 text-sm italic text-slate-500">Official signed certificate to be displayed here once received.</p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ═══ HOW IT WORKS — 4 Examples ═══ */}
-      <section className="py-16 px-4" style={{ background: 'linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%)' }}>
-        <div className="max-w-5xl mx-auto">
-          <h2 className="text-3xl font-black text-center text-gray-900 mb-2">How It Works</h2>
-          <p className="text-center text-gray-500 mb-12">Just text what you need — get answers instantly</p>
+      {/* HOW IT WORKS */}
+      <section className="bg-white px-4 py-16 sm:px-6">
+        <div className="mx-auto max-w-6xl">
+          <div className="mx-auto max-w-3xl text-center">
+            <p className="text-sm font-black uppercase tracking-[0.2em] text-emerald-700">Simple SMS flow</p>
+            <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950 md:text-5xl">How It Works</h2>
+            <p className="mt-4 text-lg text-slate-600">No menus to learn. Text what you need and get a useful answer back.</p>
+          </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="mt-10 grid gap-4 md:grid-cols-3">
             {[
-              { icon: '🔧', cmd: 'plumber 11205', result: 'Find plumbers in Williamsburg' },
-              { icon: '🏷️', cmd: 'specials williamsburg', result: 'Grocery store deals & prices' },
-              { icon: '🕍', cmd: 'mincha 11225', result: 'Minyan times near you' },
-              { icon: '🚗', cmd: 'rent a car', result: 'Car rental options instantly' },
-            ].map((ex, i) => (
-              <div key={i} className="bg-white rounded-2xl p-5 shadow-lg border-2 border-gray-100 hover:border-emerald-300 hover:shadow-xl transition-all duration-300 text-center">
-                <div className="text-4xl mb-3">{ex.icon}</div>
-                <div className="bg-gray-900 rounded-lg px-3 py-2 mb-3 inline-block">
-                  <p className="text-emerald-400 font-mono text-xs">TXT</p>
-                  <p className="text-white font-bold text-sm">&quot;{ex.cmd}&quot;</p>
+              { icon: 'message' as IconName, title: '1. Text what you need', desc: 'Send MENU, plumber 11205, specials, mincha, jobs, or any keyword.' },
+              { icon: 'search' as IconName, title: '2. Get matching results', desc: 'Connect2Kehilla replies with relevant businesses, times, deals, or options.' },
+              { icon: 'phone' as IconName, title: '3. Call or connect directly', desc: 'Use the reply to call, choose an option, or keep searching by SMS.' },
+            ].map(step => (
+              <div key={step.title} className="rounded-3xl border border-slate-200 bg-slate-50 p-6">
+                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-white"><Icon name={step.icon} /></div>
+                <h3 className="text-xl font-black text-slate-950">{step.title}</h3>
+                <p className="mt-3 leading-7 text-slate-600">{step.desc}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { icon: 'wrench' as IconName, cmd: 'plumber 11205', result: 'Find plumbers in Williamsburg' },
+              { icon: 'store' as IconName, cmd: 'specials williamsburg', result: 'Grocery store deals & prices' },
+              { icon: 'clock' as IconName, cmd: 'mincha 11225', result: 'Minyan times near you' },
+              { icon: 'search' as IconName, cmd: 'rent a car', result: 'Car rental options instantly' },
+            ].map(ex => (
+              <div key={ex.cmd} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-700"><Icon name={ex.icon} /></div>
+                <div className="rounded-xl bg-slate-950 px-3 py-3">
+                  <p className="text-xs font-bold uppercase tracking-widest text-emerald-300">TXT</p>
+                  <p className="mt-1 font-mono text-sm font-bold text-white">&quot;{ex.cmd}&quot;</p>
                 </div>
-                <p className="text-gray-600 text-sm">{ex.result}</p>
+                <p className="mt-4 text-sm leading-6 text-slate-600">{ex.result}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ═══ STATS BAR ═══ */}
-      <section style={{ background: 'linear-gradient(135deg, #1e3a5f, #0f172a)' }} className="py-8">
-        <div className="max-w-5xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-4 px-4 text-center">
+      {/* STATS BAR */}
+      <section className="bg-[linear-gradient(135deg,#102a43,#0f172a)] px-4 py-10 sm:px-6">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-4 text-center md:grid-cols-4">
           {[
             { val: `${totalLabel}+`, lbl: 'Businesses Listed' },
-            { val: '🏷️', lbl: 'Store Specials' },
-            { val: '🕍', lbl: 'Minyan Times' },
-            { val: '📱', lbl: 'Works on Any Kosher Phone' },
-          ].map((s, i) => (
-            <div key={i}>
-              <p className="text-2xl md:text-3xl font-black" style={{ color: '#C9A227' }}>{s.val}</p>
-              <p className="text-blue-300 text-sm mt-1">{s.lbl}</p>
+            { val: 'Store', lbl: 'Store Specials' },
+            { val: 'Minyan', lbl: 'Minyan Times' },
+            { val: 'SMS', lbl: 'Works on Any Kosher Phone' },
+          ].map(s => (
+            <div key={s.lbl} className="rounded-2xl border border-white/10 bg-white/5 p-5">
+              <p className="text-2xl font-black text-amber-300 md:text-3xl">{s.val}</p>
+              <p className="mt-2 text-sm font-semibold text-blue-100">{s.lbl}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* ═══ A2P COMPLIANCE + CTA ═══ */}
-      <section className="py-16 px-4 bg-white">
-        <div className="max-w-2xl mx-auto text-center">
-          <div className="bg-gradient-to-br from-emerald-50 to-white rounded-3xl shadow-xl p-8 border-2 border-emerald-100">
-            <p className="text-gray-600 mb-4 text-lg">
-              Find local businesses instantly — just send a text!
-            </p>
-
-            <div className="rounded-2xl p-6 mb-6" style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}>
-              <p className="text-emerald-200 mb-1 text-xs uppercase tracking-widest">Text us at:</p>
-              <a
-                href="sms:+18885163399"
-                aria-label="Send SMS to Connect2Kehilla at (888) 516-3399"
-                className="text-4xl md:text-5xl font-black text-white hover:text-emerald-100 transition block"
-              >
+      {/* A2P COMPLIANCE + CTA */}
+      <section className="bg-white px-4 py-16 sm:px-6">
+        <div className="mx-auto max-w-2xl text-center">
+          <div className="rounded-[2rem] border border-emerald-100 bg-gradient-to-br from-emerald-50 to-white p-6 shadow-xl shadow-emerald-950/5 md:p-8">
+            <p className="mb-4 text-lg text-slate-600">Find local businesses instantly — just send a text!</p>
+            <div className="mb-6 rounded-3xl bg-[linear-gradient(135deg,#059669,#047857)] p-6">
+              <p className="mb-1 text-xs font-black uppercase tracking-widest text-emerald-100">Text us at:</p>
+              <a href="sms:+18885163399" aria-label="Send SMS to Connect2Kehilla at (888) 516-3399" className="block text-3xl font-black text-white transition hover:text-emerald-100 md:text-5xl">
                 (888) 516-3399
               </a>
             </div>
-
-            <div className="bg-gray-900 rounded-xl p-4 mb-6 text-left max-w-sm mx-auto">
-              <p className="text-emerald-400 text-xs font-mono mb-1">Example message:</p>
-              <p className="font-mono text-lg text-white">&quot;plumber 11211&quot;</p>
-              <p className="text-emerald-400/70 text-sm mt-1">→ Get plumbers near Williamsburg</p>
+            <div className="mx-auto mb-6 max-w-sm rounded-2xl bg-slate-950 p-4 text-left">
+              <p className="mb-1 font-mono text-xs text-emerald-300">Example message:</p>
+              <p className="font-mono text-lg font-bold text-white">&quot;plumber 11211&quot;</p>
+              <p className="mt-1 text-sm text-emerald-200/80">→ Get plumbers near Williamsburg</p>
             </div>
-
-            <div className="border-t border-gray-200 pt-4 mt-4">
-              <p className="text-sm text-gray-600 mb-2">
-                <strong>By texting this number, you consent to receive SMS replies</strong>
-                {" "}with business contact information.
-              </p>
-              <p className="text-sm text-gray-500 mb-2">
-                Msg &amp; Data rates may apply. Message frequency varies.
-              </p>
-              <p className="text-sm text-gray-500 mb-3">
-                Reply <span className="font-bold text-gray-700">STOP</span> to opt out.
-                Reply <span className="font-bold text-gray-700">HELP</span> for assistance.
-              </p>
-              <p className="text-xs text-gray-400">
-                <a href="/privacy" className="underline hover:text-gray-600">Privacy Policy</a>
-                {" • "}
-                <a href="/terms" className="underline hover:text-gray-600">Terms of Service</a>
-              </p>
+            <div className="mt-4 border-t border-slate-200 pt-4">
+              <p className="mb-2 text-sm text-slate-600"><strong>By texting this number, you consent to receive SMS replies</strong> with business contact information.</p>
+              <p className="mb-2 text-sm text-slate-500">Msg &amp; Data rates may apply. Message frequency varies.</p>
+              <p className="mb-3 text-sm text-slate-500">Reply <span className="font-bold text-slate-700">STOP</span> to opt out. Reply <span className="font-bold text-slate-700">HELP</span> for assistance.</p>
+              <p className="text-xs text-slate-400"><a href="/privacy" className="underline hover:text-slate-600">Privacy Policy</a> • <a href="/terms" className="underline hover:text-slate-600">Terms of Service</a></p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ═══ WHITE PAPER DOWNLOAD ═══ */}
+      {/* WHITE PAPER DOWNLOAD */}
       <WhitepaperDownload variant="banner" source="homepage" />
 
-      {/* ═══ USER REVIEWS ═══ */}
-      <section className="py-16 px-4 bg-gradient-to-br from-amber-50 via-white to-emerald-50" aria-labelledby="reviews-heading">
+      {/* USER REVIEWS */}
+      <section className="bg-gradient-to-br from-amber-50 via-white to-emerald-50 px-4 py-16 sm:px-6" aria-labelledby="reviews-heading">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               '@context': 'https://schema.org',
-              // LocalBusiness — required parent for AggregateRating + Review
-              // (Service is not in Google's allowed parents for review-snippet
-              // rich results; was triggering "Invalid type in <parent_node>" in
-              // Google Search Console). The @id matches the LocalBusiness in
-              // app/layout.tsx so Google merges the entities.
               '@type': 'LocalBusiness',
               '@id': 'https://www.connect2kehilla.com/#business',
               name: 'Connect2Kehilla SMS Directory',
@@ -407,95 +363,33 @@ export default function Home() {
                 reviewCount: '4',
               },
               review: [
-                {
-                  '@type': 'Review',
-                  author: { '@type': 'Person', name: 'Luzy S.' },
-                  reviewRating: { '@type': 'Rating', ratingValue: '5', bestRating: '5' },
-                  reviewBody: "Keeping track of the latest specials and discounts at local stores has become much easier with this service. I used to rely on paper flyers that weren't always around, but now all the info comes straight to my phone via SMS. It's a real baleboosteh's dream for saving time and money.",
-                },
-                {
-                  '@type': 'Review',
-                  author: { '@type': 'Person', name: 'Duvid G.' },
-                  reviewRating: { '@type': 'Rating', ratingValue: '5', bestRating: '5' },
-                  reviewBody: "Finding a specific business or service within the kehilla has become significantly simpler. Whether I'm looking for a job or a gmach, everything is available through a single request. The database is impressive; I'd just love to see more user reviews integrated so we can share our experiences with different local vendors.",
-                },
-                {
-                  '@type': 'Review',
-                  author: { '@type': 'Person', name: 'Yoel H.' },
-                  reviewRating: { '@type': 'Rating', ratingValue: '5', bestRating: '5' },
-                  reviewBody: "This is an essential tool for anyone who travels. When you're in an unfamiliar area, you can easily find a kosher restaurant or a cafe with the specific hechsher you trust. It gives you peace of mind knowing you can find a place to eat that meets your standards, no matter where you are.",
-                },
-                {
-                  '@type': 'Review',
-                  author: { '@type': 'Person', name: 'Ari K.' },
-                  reviewRating: { '@type': 'Rating', ratingValue: '5', bestRating: '5' },
-                  reviewBody: "The ability to verify the active kashrus status of a product or establishment via a simple SMS is nothing short of incredible! For a kosher phone user with no internet access, having this information available mamesh on the spot is a game-changer.",
-                },
+                { '@type': 'Review', author: { '@type': 'Person', name: 'Luzy S.' }, reviewRating: { '@type': 'Rating', ratingValue: '5', bestRating: '5' }, reviewBody: "Keeping track of the latest specials and discounts at local stores has become much easier with this service. I used to rely on paper flyers that weren't always around, but now all the info comes straight to my phone via SMS. It's a real baleboosteh's dream for saving time and money." },
+                { '@type': 'Review', author: { '@type': 'Person', name: 'Duvid G.' }, reviewRating: { '@type': 'Rating', ratingValue: '5', bestRating: '5' }, reviewBody: "Finding a specific business or service within the kehilla has become significantly simpler. Whether I'm looking for a job or a gmach, everything is available through a single request. The database is impressive; I'd just love to see more user reviews integrated so we can share our experiences with different local vendors." },
+                { '@type': 'Review', author: { '@type': 'Person', name: 'Yoel H.' }, reviewRating: { '@type': 'Rating', ratingValue: '5', bestRating: '5' }, reviewBody: "This is an essential tool for anyone who travels. When you're in an unfamiliar area, you can easily find a kosher restaurant or a cafe with the specific hechsher you trust. It gives you peace of mind knowing you can find a place to eat that meets your standards, no matter where you are." },
+                { '@type': 'Review', author: { '@type': 'Person', name: 'Ari K.' }, reviewRating: { '@type': 'Rating', ratingValue: '5', bestRating: '5' }, reviewBody: "The ability to verify the active kashrus status of a product or establishment via a simple SMS is nothing short of incredible! For a kosher phone user with no internet access, having this information available mamesh on the spot is a game-changer." },
               ],
             }),
           }}
         />
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-10">
-            <p className="text-emerald-700 font-bold uppercase tracking-widest text-sm mb-2">What users say</p>
-            <h2 id="reviews-heading" className="text-3xl md:text-4xl font-black text-gray-900 mb-3">
-              Trusted by the Kehilla
-            </h2>
-            <div className="flex items-center justify-center gap-1 text-amber-500 text-2xl">
-              ★★★★★
-            </div>
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-10 text-center">
+            <p className="mb-2 text-sm font-black uppercase tracking-[0.2em] text-emerald-700">What users say</p>
+            <h2 id="reviews-heading" className="mb-3 text-3xl font-black tracking-tight text-slate-950 md:text-5xl">Trusted by the Kehilla</h2>
+            <div className="text-2xl text-amber-500" aria-label="5 out of 5 stars">★★★★★</div>
           </div>
-
-          <div className="grid md:grid-cols-2 gap-6">
+          <div className="grid gap-6 md:grid-cols-2">
             {[
-              {
-                name: 'Luzy S.',
-                initials: 'LS',
-                color: 'bg-emerald-600',
-                quote:
-                  "Keeping track of the latest specials and discounts at local stores has become much easier with this service. I used to rely on paper flyers that weren't always around, but now all the info comes straight to my phone via SMS. It's a real baleboosteh's dream for saving time and money.",
-              },
-              {
-                name: 'Duvid G.',
-                initials: 'DG',
-                color: 'bg-blue-600',
-                quote:
-                  "Finding a specific business or service within the kehilla has become significantly simpler. Whether I'm looking for a job or a gmach, everything is available through a single request. The database is impressive; I'd just love to see more user reviews integrated so we can share our experiences with different local vendors.",
-              },
-              {
-                name: 'Yoel H.',
-                initials: 'YH',
-                color: 'bg-purple-600',
-                quote:
-                  "This is an essential tool for anyone who travels. When you're in an unfamiliar area, you can easily find a kosher restaurant or a cafe with the specific hechsher you trust. It gives you peace of mind knowing you can find a place to eat that meets your standards, no matter where you are.",
-              },
-              {
-                name: 'Ari K.',
-                initials: 'AK',
-                color: 'bg-amber-600',
-                quote:
-                  "The ability to verify the active kashrus status of a product or establishment via a simple SMS is nothing short of incredible! For a kosher phone user with no internet access, having this information available mamesh on the spot is a game-changer.",
-              },
+              { name: 'Luzy S.', initials: 'LS', quote: "Keeping track of the latest specials and discounts at local stores has become much easier with this service. I used to rely on paper flyers that weren't always around, but now all the info comes straight to my phone via SMS. It's a real baleboosteh's dream for saving time and money." },
+              { name: 'Duvid G.', initials: 'DG', quote: "Finding a specific business or service within the kehilla has become significantly simpler. Whether I'm looking for a job or a gmach, everything is available through a single request. The database is impressive; I'd just love to see more user reviews integrated so we can share our experiences with different local vendors." },
+              { name: 'Yoel H.', initials: 'YH', quote: "This is an essential tool for anyone who travels. When you're in an unfamiliar area, you can easily find a kosher restaurant or a cafe with the specific hechsher you trust. It gives you peace of mind knowing you can find a place to eat that meets your standards, no matter where you are." },
+              { name: 'Ari K.', initials: 'AK', quote: "The ability to verify the active kashrus status of a product or establishment via a simple SMS is nothing short of incredible! For a kosher phone user with no internet access, having this information available mamesh on the spot is a game-changer." },
             ].map(r => (
-              <figure
-                key={r.name}
-                className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition flex flex-col"
-              >
-                <div className="flex items-center gap-1 text-amber-500 mb-3">
-                  <span aria-label="5 out of 5 stars">★★★★★</span>
-                </div>
-                <blockquote className="text-gray-700 leading-relaxed flex-grow">
-                  <span className="text-emerald-300 text-3xl leading-none align-top mr-1">&ldquo;</span>
-                  {r.quote}
-                </blockquote>
-                <figcaption className="flex items-center gap-3 mt-5 pt-4 border-t border-gray-100">
-                  <div className={`w-10 h-10 rounded-full ${r.color} text-white flex items-center justify-center font-bold text-sm`}>
-                    {r.initials}
-                  </div>
-                  <div>
-                    <p className="font-bold text-gray-900">{r.name}</p>
-                    <p className="text-xs text-gray-500">Verified user</p>
-                  </div>
+              <figure key={r.name} className="flex flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition hover:shadow-lg">
+                <div className="mb-4 flex items-center gap-2 text-amber-500"><span aria-label="5 out of 5 stars">★★★★★</span></div>
+                <blockquote className="flex-grow text-base leading-7 text-slate-700">“{r.quote}”</blockquote>
+                <figcaption className="mt-6 flex items-center gap-3 border-t border-slate-100 pt-4">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-700 text-sm font-black text-white">{r.initials}</div>
+                  <div><p className="font-black text-slate-950">{r.name}</p><p className="text-xs text-slate-500">Verified user</p></div>
                 </figcaption>
               </figure>
             ))}
@@ -503,86 +397,60 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ═══ FOR BUSINESSES ═══ */}
-      <section className="py-16 px-4" style={{ background: 'linear-gradient(135deg, #0f172a, #1e3a5f)' }}>
-        <div className="max-w-4xl mx-auto text-center">
-          <div className="inline-block bg-emerald-500/20 border border-emerald-500/40 rounded-full px-4 py-1.5 mb-4">
-            <span className="text-emerald-400 font-semibold text-sm">FOR BUSINESS OWNERS</span>
+      {/* FOR BUSINESSES */}
+      <section className="bg-[linear-gradient(135deg,#0f172a,#102a43)] px-4 py-16 sm:px-6">
+        <div className="mx-auto max-w-5xl text-center">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-4 py-2 text-sm font-black uppercase tracking-[0.16em] text-emerald-200">
+            <Icon name="briefcase" className="h-4 w-4" /> For business owners
           </div>
-          <h2 className="text-3xl md:text-4xl font-black text-white mb-3">
-            Reach Customers Who <span style={{ color: '#C9A227' }}>CAN&apos;T</span> Google You
-          </h2>
-          <p className="text-blue-300 text-lg mb-8 max-w-2xl mx-auto">
-            Thousands of kosher phone users search for services every day.
-            Make sure they find YOUR business.
-          </p>
-
-          <div className="grid md:grid-cols-3 gap-4 mb-8">
+          <h2 className="text-3xl font-black tracking-tight text-white md:text-5xl">Reach Customers Who <span className="text-amber-300">CAN&apos;T</span> Google You</h2>
+          <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-blue-100">Thousands of kosher phone users search for services every day. Make sure they find YOUR business.</p>
+          <div className="mt-9 grid gap-4 md:grid-cols-3">
             {[
-              { icon: '📲', title: 'SMS Results', desc: 'Customers text a keyword — your business shows up' },
-              { icon: '⭐', title: 'Premium Listing', desc: 'Always appear FIRST above free listings' },
-              { icon: '📊', title: 'Lead Tracking', desc: 'See how many customers found you' },
-            ].map((b, i) => (
-              <div key={i} className="bg-white/10 backdrop-blur rounded-xl p-5 border border-white/10">
-                <div className="text-3xl mb-2">{b.icon}</div>
-                <h3 className="text-white font-bold mb-1">{b.title}</h3>
-                <p className="text-blue-300 text-sm">{b.desc}</p>
+              { icon: 'message' as IconName, title: 'SMS Results', desc: 'Customers text a keyword — your business shows up' },
+              { icon: 'star' as IconName, title: 'Premium Listing', desc: 'Always appear FIRST above free listings' },
+              { icon: 'chart' as IconName, title: 'Lead Tracking', desc: 'See how many customers found you' },
+            ].map(b => (
+              <div key={b.title} className="rounded-3xl border border-white/10 bg-white/10 p-6 text-left backdrop-blur">
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-emerald-200"><Icon name={b.icon} /></div>
+                <h3 className="text-xl font-black text-white">{b.title}</h3>
+                <p className="mt-2 leading-7 text-blue-100">{b.desc}</p>
               </div>
             ))}
           </div>
-
-          <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-            <a href="tel:+18885163399" className="inline-block text-white font-bold px-8 py-4 rounded-xl text-lg transition hover:opacity-90" style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}>
-              📞 Call (888) 516-3399
-            </a>
-            <a href="mailto:list@connect2kehilla.com" className="inline-block bg-white/10 border-2 border-white/30 text-white font-bold px-8 py-4 rounded-xl text-lg hover:bg-white/20 transition">
-              📧 list@connect2kehilla.com
-            </a>
+          <div className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row">
+            <a href="tel:+18885163399" className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-8 py-4 text-lg font-black text-white transition hover:bg-emerald-400 sm:w-auto"><Icon name="phone" /> Call (888) 516-3399</a>
+            <a href="mailto:list@connect2kehilla.com" className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-8 py-4 text-lg font-black text-white transition hover:bg-white/15 sm:w-auto"><Icon name="mail" /> list@connect2kehilla.com</a>
           </div>
-          <p className="text-emerald-400 text-sm mt-4 font-semibold">Free Basic Listing • Premium Plans Available</p>
+          <p className="mt-4 text-sm font-bold text-emerald-300">Free Basic Listing • Premium Plans Available</p>
         </div>
       </section>
 
-      {/* ═══ TAGLINE ═══ */}
-      <section className="py-8 text-center" style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}>
-        <p className="text-3xl md:text-4xl font-black text-white tracking-wide">
-          Text. Find. Connect.
-        </p>
-        <p className="text-emerald-200 mt-2">Works on any kosher phone — no internet required</p>
+      {/* TAGLINE */}
+      <section className="bg-[linear-gradient(135deg,#059669,#047857)] px-4 py-9 text-center sm:px-6">
+        <p className="text-3xl font-black tracking-wide text-white md:text-4xl">Text. Find. Connect.</p>
+        <p className="mt-2 text-emerald-100">Works on any kosher phone — no internet required</p>
       </section>
 
-      {/* ═══ FOOTER ═══ */}
-      <footer className="bg-gray-900 py-8 text-center text-gray-400 text-sm">
-        <p className="font-semibold text-white mb-2">
-          Connect2Kehilla — Kosher Phone SMS Directory
-        </p>
-        <p className="mb-1">
-          Phone: <a href="tel:+18885163399" className="hover:text-white underline">(888) 516-3399</a>
-        </p>
-        <p className="mb-4">
-          <a href="mailto:info@connect2kehilla.com" className="hover:text-white underline">
-            info@connect2kehilla.com
-          </a>
-        </p>
-        <p className="text-gray-500">© 2026 Connect2Kehilla. All rights reserved.</p>
+      {/* FOOTER */}
+      <footer className="bg-slate-950 px-4 py-8 text-center text-sm text-slate-400 sm:px-6">
+        <p className="mb-2 font-semibold text-white">Connect2Kehilla — Kosher Phone SMS Directory</p>
+        <p className="mb-1">Phone: <a href="tel:+18885163399" className="underline hover:text-white">(888) 516-3399</a></p>
+        <p className="mb-4"><a href="mailto:info@connect2kehilla.com" className="underline hover:text-white">info@connect2kehilla.com</a></p>
+        <p className="text-slate-500">© 2026 Connect2Kehilla. All rights reserved.</p>
         <div className="mt-4 flex flex-wrap justify-center gap-3 text-sm">
-          <a href="/faq" className="hover:text-white underline">FAQ</a>
-          <span>•</span>
-          <a href="/pricing" className="hover:text-white underline">Pricing</a>
-          <span>•</span>
-          <a href="/jobs" className="hover:text-white underline">Jobs</a>
-          <span>•</span>
-          <a href="/add-business" className="hover:text-white underline">Add Business</a>
-          <span>•</span>
-          <a href="/add-service" className="hover:text-white underline">Add Service</a>
-          <span>•</span>
-          <a href="/privacy" className="hover:text-white underline">Privacy</a>
-          <span>•</span>
-          <a href="/terms" className="hover:text-white underline">Terms</a>
+          <a href="/services" className="underline hover:text-white">Services</a><span>•</span>
+          <a href="/research" className="underline hover:text-white">Research</a><span>•</span>
+          <a href="/investors" className="underline hover:text-white">Investors</a><span>•</span>
+          <a href="/faq" className="underline hover:text-white">FAQ</a><span>•</span>
+          <a href="/pricing" className="underline hover:text-white">Pricing</a><span>•</span>
+          <a href="/jobs" className="underline hover:text-white">Jobs</a><span>•</span>
+          <a href="/add-business" className="underline hover:text-white">Add Business</a><span>•</span>
+          <a href="/add-service" className="underline hover:text-white">Add Service</a><span>•</span>
+          <a href="/privacy" className="underline hover:text-white">Privacy</a><span>•</span>
+          <a href="/terms" className="underline hover:text-white">Terms</a>
         </div>
-        <p className="mt-4 text-gray-500">
-          SMS: (888) 516-3399 • Reply STOP to unsubscribe • Reply HELP for support
-        </p>
+        <p className="mt-4 text-slate-500">SMS: (888) 516-3399 • Reply STOP to unsubscribe • Reply HELP for support</p>
       </footer>
     </main>
   )
